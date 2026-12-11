@@ -500,7 +500,7 @@ jobs:
         name: Upload Editors to Itch.io
         with:
           names: ${{ steps.artifacts.outputs.itch_files }}
-          itch_username: blaziumengine
+          itch_username: blaziumgames
           itch_game: blazium-engine
           version: ${{ inputs.new_version }}
           tag: ${{ inputs.external_status }}
