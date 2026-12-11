@@ -170,6 +170,10 @@ jobs:
   monoglue-build:
     name: Mono Glue
     needs: [get-latest-sha, static-checks]
+    permissions:
+      id-token: write
+      contents: read
+      actions: write
     if: >-
       !github.event.client_payload.run_id &&
       (

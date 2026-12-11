@@ -88,6 +88,10 @@ jobs:
     runs-on: "ubuntu-22.04"
     needs: compile-check
     name: Mono Editor Build
+    permissions:
+      id-token: write
+      contents: read
+      actions: write
     steps:
       - name: Checkout CI actions
         if: ${{ !matrix.skip }}
@@ -262,17 +266,22 @@ jobs:
           source: ${{ env.DEPLOY_TYPE }}-${{ inputs.external_status }}.tar.gz
           out_dir: ${{ env.DEPLOY_TYPE }}/${{ inputs.engine_reference }}/${{ inputs.external_status }}
 
+      - name: NuGet login
+        id: nuget-login
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
       - name: Push to NuGet
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
           for pkg in ./nupkgs/*.nupkg; do
             echo "Pushing $pkg to NuGet.org..."
-            dotnet nuget push "$pkg" --source "nuget.org" --api-key "$NUGET_API_KEY"  --skip-duplicate
+            dotnet nuget push "$pkg" --source "https://api.nuget.org/v3/index.json" --api-key "$NUGET_API_KEY" --skip-duplicate
           done
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-          NUGET_CERT_FINGERPRINT: ${{ secrets.NUGET_CERT_FINGERPRINT }}
-          CERT_PATH: ${{ github.workspace }}/cert-der.cer
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
 
       - name: Create build.sha for Version Verification Later
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
