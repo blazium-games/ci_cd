@@ -47,14 +47,19 @@ runs:
           url="$base_url-$arch-$variant-release.zip"
           echo "Downloading $name from $url..."
           curl -L --fail --retry 3 -o "$name" "$url"
-          # Git Bash on the Windows runners does not ship unzip, and a failed
-          # extract used to be hidden because popd was the last command.
+          # Git Bash on the Windows runners does not ship unzip, and GNU tar
+          # (/usr/bin/tar.exe) cannot read .zip archives. Prefer unzip, then the
+          # Windows bsdtar explicitly, then 7z, then Python's zipfile module.
           if command -v unzip >/dev/null 2>&1; then
             unzip -o "$name"
-          elif command -v tar.exe >/dev/null 2>&1; then
-            tar.exe -xf "$name"
+          elif [ -x /c/Windows/System32/tar.exe ]; then
+            /c/Windows/System32/tar.exe -xf "$name"
+          elif command -v 7z >/dev/null 2>&1; then
+            7z x -y "$name"
+          elif command -v python3 >/dev/null 2>&1; then
+            python3 -m zipfile -e "$name" .
           else
-            tar -xf "$name"
+            python -m zipfile -e "$name" .
           fi
           rm -f "$name"
         done
