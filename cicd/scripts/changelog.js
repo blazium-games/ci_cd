@@ -69,6 +69,14 @@ function httpsGet(url, additionalHeaders = {}) {
     });
 }
 
+// Map a 0.x minor to its engine line, matching resolve-engine-line/action.yml
+// (0.6/0.7 are blazium-dev on Godot 4.3, 0.8/0.9 are blazium_4.8 on Godot 4.8).
+function engineLine(minor) {
+    if (minor === 6 || minor === 7) return "blazium-dev";
+    if (minor === 8 || minor === 9) return "blazium_4.8";
+    return `minor-${minor}`;
+}
+
 async function setBaseBranch() {
     console.log(`[DEBUG] Getting baseBranch`);
     const envBaseBranch = baseBranch;
@@ -107,10 +115,6 @@ async function setBaseBranch() {
                 continue;
             }
 
-            // Get base commit hash from the previous release
-            baseBranch = release.target_commitish;
-            console.log(`[DEBUG] The baseBranch was found from ${release.tag_name}: ${baseBranch}`);
-
             // Get version number too
             let dash_index = release.tag_name.indexOf("-");
             if (dash_index === -1) {
@@ -123,6 +127,17 @@ async function setBaseBranch() {
                 minor: parseInt(version_array[1]),
                 patch: parseInt(version_array[2])
             };
+
+            // Only use releases from the same engine line. A 0.9.x build on blazium_4.8
+            // must not diff against a 0.6.x (Godot 4.3) nightly or inherit its patch number.
+            if (engineLine(prev.minor) !== engineLine(version.minor) || prev.major !== version.major) {
+                console.log(`[DEBUG] Skipping release from a different engine line: ${release.tag_name}`);
+                continue;
+            }
+
+            // Get base commit hash from the previous release on this engine line
+            baseBranch = release.target_commitish;
+            console.log(`[DEBUG] The baseBranch was found from ${release.tag_name}: ${baseBranch}`);
 
             if (!freezeVersion) {
                 if (prev.major > version.major) {
