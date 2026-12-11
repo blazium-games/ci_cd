@@ -59,4 +59,11 @@ jobs:
 
       - name: Run C compiler on `gdextension_interface.h`
         run: |
-          gcc -c core/extension/gdextension_interface.h
+          # blazium_4.8 no longer tracks this header; the engine generates it at runtime
+          # (main/main.cpp --dump-gdextension-interface-header). Only compile it when the
+          # branch actually commits it, so the check keeps running on 4.3 and skips on 4.8.
+          if [ -f core/extension/gdextension_interface.h ]; then
+            gcc -c core/extension/gdextension_interface.h
+          else
+            echo "::notice::core/extension/gdextension_interface.h is not tracked on this branch; skipping the C compile check."
+          fi

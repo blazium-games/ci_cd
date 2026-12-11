@@ -352,7 +352,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/download-mesa-action
         with:
-          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9-1/godot-nir-static"
+          # 4.8 (drivers/d3d12/SCsub) requires Mesa 25.3+; 4.3 stays on 23.1.9-1.
+          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/${{ inputs.godot_line == '4.8' && '25.3.1-3' || '23.1.9-1' }}/godot-nir-static"
           mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
           architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
@@ -765,7 +766,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/download-mesa-action
         with:
-          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9-1/godot-nir-static"
+          # 4.8 (drivers/d3d12/SCsub) requires Mesa 25.3+; 4.3 stays on 23.1.9-1.
+          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/${{ inputs.godot_line == '4.8' && '25.3.1-3' || '23.1.9-1' }}/godot-nir-static"
           mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
           architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
