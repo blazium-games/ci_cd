@@ -32,6 +32,7 @@ runs:
         variant="${{ inputs.variant }}"
         architectures="${{ inputs.architectures }}"
 
+        set -euo pipefail
         pushd "$mesa_folder"
         for arch in ${architectures//,/ }; do
           case "$arch" in
@@ -45,13 +46,19 @@ runs:
           esac
           url="$base_url-$arch-$variant-release.zip"
           echo "Downloading $name from $url..."
-          curl -L -o "$name" "$url"
-          if [ $? -ne 0 ]; then
-            echo "Error: Failed to download $name." >> $GITHUB_STEP_SUMMARY
-            exit 1
+          curl -L --fail --retry 3 -o "$name" "$url"
+          # Git Bash on the Windows runners does not ship unzip, and a failed
+          # extract used to be hidden because popd was the last command.
+          if command -v unzip >/dev/null 2>&1; then
+            unzip -o "$name"
+          elif command -v tar.exe >/dev/null 2>&1; then
+            tar.exe -xf "$name"
+          else
+            tar -xf "$name"
           fi
-          unzip -o "$name" && rm -f "$name"
+          rm -f "$name"
         done
+        test -f godot-mesa/VERSION.info
         popd
 
     - name: Validate Mesa Libraries
