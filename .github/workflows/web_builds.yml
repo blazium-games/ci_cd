@@ -198,7 +198,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: mymindstorm/setup-emsdk@v16
         with:
-          version: ${{env.EM_VERSION}}
+          # 4.8 requires Emscripten 6.0.1+ (6.0.12+ for dlink+threads); 4.3 stays on EM_VERSION.
+          version: ${{ inputs.godot_line == '4.8' && '6.0.12' || env.EM_VERSION }}
           actions-cache-folder: ${{env.EM_CACHE_FOLDER}}
           cache-key: emsdk-${{ matrix.cache-name }}-${{env.GODOT_BASE_BRANCH}}-${{github.ref_name}}-${{github.sha}}
 
@@ -365,7 +366,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: mymindstorm/setup-emsdk@v16
         with:
-          version: ${{env.EM_VERSION}}
+          # 4.8 requires Emscripten 6.0.1+ (6.0.12+ for dlink+threads); 4.3 stays on EM_VERSION.
+          version: ${{ inputs.godot_line == '4.8' && '6.0.12' || env.EM_VERSION }}
           actions-cache-folder: ${{env.EM_CACHE_FOLDER}}
           cache-key: emsdk-${{ matrix.cache-name }}-${{env.GODOT_BASE_BRANCH}}-${{github.ref_name}}-${{github.sha}}
 
@@ -605,7 +607,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: mymindstorm/setup-emsdk@v16
         with:
-          version: ${{env.EM_VERSION}}
+          # 4.8 requires Emscripten 6.0.1+ (6.0.12+ for dlink+threads); 4.3 stays on EM_VERSION.
+          version: ${{ inputs.godot_line == '4.8' && '6.0.12' || env.EM_VERSION }}
           actions-cache-folder: ${{env.EM_CACHE_FOLDER}}
           cache-key: emsdk-${{ matrix.cache-name }}-${{env.GODOT_BASE_BRANCH}}-${{github.ref_name}}-${{github.sha}}
 
@@ -808,7 +811,8 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: mymindstorm/setup-emsdk@v16
         with:
-          version: ${{env.EM_VERSION}}
+          # 4.8 requires Emscripten 6.0.1+ (6.0.12+ for dlink+threads); 4.3 stays on EM_VERSION.
+          version: ${{ inputs.godot_line == '4.8' && '6.0.12' || env.EM_VERSION }}
           actions-cache-folder: ${{env.EM_CACHE_FOLDER}}
           cache-key: emsdk-${{ matrix.cache-name }}-${{env.GODOT_BASE_BRANCH}}-${{github.ref_name}}-${{github.sha}}
 
