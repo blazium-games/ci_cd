@@ -110,7 +110,7 @@ jobs:
           is_template: 'true'
 
   build-editors:
-    runs-on: ${{ matrix.arm && 'ubuntu-22.04' || 'windows-latest' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-22.04' || 'windows-2022' }}
     name: ${{ matrix.name }}
     needs: editor-check
     if: ${{ contains(github.event.client_payload.build_type, 'editors') }}
@@ -350,18 +350,21 @@ jobs:
 
       - name: Download Mesa Libraries
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/download-mesa-action
-        with:
-          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9-1/godot-nir-static"
-          mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
-          variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
-          architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
+        shell: bash
+        run: |
+          mesa_folder="${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
+          mkdir -p "$mesa_folder"
+          curl -L --fail -o "$mesa_folder/godot-nir-23.1.9.zip" "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9/godot-nir-23.1.9.zip"
+          unzip -q -o "$mesa_folder/godot-nir-23.1.9.zip" -d "$mesa_folder"
+          rm -f "$mesa_folder/godot-nir-23.1.9.zip"
+          test -f "$mesa_folder/godot-mesa/VERSION.info"
 
       - name: Setup MSVC
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.arch == 'x86' && 'amd64_x86' || matrix.arch }}
+          vsversion: 2022
 
       - name: Compilation
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -474,7 +477,7 @@ jobs:
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
 
   build-templates:
-    runs-on: ${{ matrix.arm && 'ubuntu-22.04' || 'windows-latest' }}
+    runs-on: ${{ matrix.arm && 'ubuntu-22.04' || 'windows-2022' }}
     name: ${{ matrix.name }}
     needs: template-check
     if: ${{ contains(github.event.client_payload.build_type, 'templates') }}
@@ -763,18 +766,21 @@ jobs:
 
       - name: Download Mesa Libraries
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/download-mesa-action
-        with:
-          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9-1/godot-nir-static"
-          mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
-          variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
-          architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
+        shell: bash
+        run: |
+          mesa_folder="${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
+          mkdir -p "$mesa_folder"
+          curl -L --fail -o "$mesa_folder/godot-nir-23.1.9.zip" "https://github.com/godotengine/godot-nir-static/releases/download/23.1.9/godot-nir-23.1.9.zip"
+          unzip -q -o "$mesa_folder/godot-nir-23.1.9.zip" -d "$mesa_folder"
+          rm -f "$mesa_folder/godot-nir-23.1.9.zip"
+          test -f "$mesa_folder/godot-mesa/VERSION.info"
 
       - name: Setup MSVC
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.arch == 'x86' && 'amd64_x86' || matrix.arch }}
+          vsversion: 2022
 
       - name: Compilation
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
