@@ -339,6 +339,19 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
         run: Expand-Archive -Force angle/angle.zip ${{ github.workspace }}/
 
+      - name: Download pre-built ANGLE gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        uses: dsaltares/fetch-gh-release-asset@1.1.2
+        with:
+          repo: godotengine/godot-angle-static
+          version: tags/chromium/6601.2
+          file: godot-angle-static-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc-release.zip
+          target: angle/angle-gcc.zip
+
+      - name: Extract pre-built ANGLE gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        run: Expand-Archive -Force angle/angle-gcc.zip "${{ github.workspace }}/-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc"
+
       - name: Download pre-built ANGLE static libraries (ARM cross)
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
         uses: dsaltares/fetch-gh-release-asset@1.1.2
@@ -362,6 +375,16 @@ jobs:
           mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
           architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
+
+      - name: Download Mesa gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        uses: ./.github/actions/download-mesa-action
+        with:
+          # The MinGW (gcc) jobs link libNIR.windows.<arch>.a; the MSVC zip only ships .lib files.
+          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/25.3.1-3/godot-nir-static"
+          mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc"
+          variant: gcc
+          architectures: ${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}
 
       - name: Setup MSVC
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
@@ -758,6 +781,19 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
         run: Expand-Archive -Force angle/angle.zip ${{ github.workspace }}/
 
+      - name: Download pre-built ANGLE gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        uses: dsaltares/fetch-gh-release-asset@1.1.2
+        with:
+          repo: godotengine/godot-angle-static
+          version: tags/chromium/6601.2
+          file: godot-angle-static-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc-release.zip
+          target: angle/angle-gcc.zip
+
+      - name: Extract pre-built ANGLE gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        run: Expand-Archive -Force angle/angle-gcc.zip "${{ github.workspace }}/-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc"
+
       - name: Download pre-built ANGLE static libraries (ARM cross)
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
         uses: dsaltares/fetch-gh-release-asset@1.1.2
@@ -781,6 +817,16 @@ jobs:
           mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           variant: ${{ matrix.arm && 'llvm' || 'msvc' }}
           architectures: ${{ matrix.arm && 'arm64' || 'x86_64,x86_32,arm64' }}
+
+      - name: Download Mesa gcc libraries (4.8 MinGW link)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) && inputs.godot_line == '4.8' }}
+        uses: ./.github/actions/download-mesa-action
+        with:
+          # The MinGW (gcc) jobs link libNIR.windows.<arch>.a; the MSVC zip only ships .lib files.
+          mesa_url_base: "https://github.com/godotengine/godot-nir-static/releases/download/25.3.1-3/godot-nir-static"
+          mesa_folder: "${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa-${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}-gcc"
+          variant: gcc
+          architectures: ${{ matrix.arch == 'x86' && 'x86_32' || 'x86_64' }}
 
       - name: Setup MSVC
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.arm) }}
