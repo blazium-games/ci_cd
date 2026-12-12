@@ -267,10 +267,15 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
         shell: bash
         run: |
-          curl -LO https://github.com/mstorsjo/llvm-mingw/releases/download/20240619/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          tar xf llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          rm -f llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          echo "MINGW_PREFIX=$(pwd)/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64" >> $GITHUB_ENV
+          # 4.8's Mesa NIR (25.3, arm64-llvm) references _setjmpex, which the 20240619
+          # toolchain does not provide; 20261202 does. 4.3 stays on 20240619.
+          LLVM_MINGW_VER=${{ inputs.godot_line == '4.8' && '20261202' || '20240619' }}
+          LLVM_MINGW_OS=${{ inputs.godot_line == '4.8' && 'ubuntu-22.04' || 'ubuntu-20.04' }}
+          LLVM_MINGW_DIR="llvm-mingw-${LLVM_MINGW_VER}-ucrt-${LLVM_MINGW_OS}-x86_64"
+          curl -LO "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/${LLVM_MINGW_DIR}.tar.xz"
+          tar xf "${LLVM_MINGW_DIR}.tar.xz"
+          rm -f "${LLVM_MINGW_DIR}.tar.xz"
+          echo "MINGW_PREFIX=$(pwd)/${LLVM_MINGW_DIR}" >> $GITHUB_ENV
 
       - name: Download and extract llvm-mingw SDK
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
@@ -675,10 +680,15 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
         shell: bash
         run: |
-          curl -LO https://github.com/mstorsjo/llvm-mingw/releases/download/20240619/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          tar xf llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          rm -f llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64.tar.xz
-          echo "MINGW_PREFIX=$(pwd)/llvm-mingw-20240619-ucrt-ubuntu-20.04-x86_64" >> $GITHUB_ENV
+          # 4.8's Mesa NIR (25.3, arm64-llvm) references _setjmpex, which the 20240619
+          # toolchain does not provide; 20261202 does. 4.3 stays on 20240619.
+          LLVM_MINGW_VER=${{ inputs.godot_line == '4.8' && '20261202' || '20240619' }}
+          LLVM_MINGW_OS=${{ inputs.godot_line == '4.8' && 'ubuntu-22.04' || 'ubuntu-20.04' }}
+          LLVM_MINGW_DIR="llvm-mingw-${LLVM_MINGW_VER}-ucrt-${LLVM_MINGW_OS}-x86_64"
+          curl -LO "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/${LLVM_MINGW_DIR}.tar.xz"
+          tar xf "${LLVM_MINGW_DIR}.tar.xz"
+          rm -f "${LLVM_MINGW_DIR}.tar.xz"
+          echo "MINGW_PREFIX=$(pwd)/${LLVM_MINGW_DIR}" >> $GITHUB_ENV
 
       - name: Download and extract llvm-mingw SDK
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
