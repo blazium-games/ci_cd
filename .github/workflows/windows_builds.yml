@@ -262,6 +262,10 @@ jobs:
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
+        with:
+          # SCons 4.8.1 does not recognise Visual Studio 18 (MSVC 14.5), so it falls back to MinGW.
+          # SCons 4.11.1 supports VS 2026; keep 4.8.1 for 4.3.
+          scons-version: ${{ inputs.godot_line == '4.8' && '4.11.1' || '4.8.1' }}
 
       - name: Install llvm-mingw
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
@@ -675,6 +679,10 @@ jobs:
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
+        with:
+          # SCons 4.8.1 does not recognise Visual Studio 18 (MSVC 14.5), so it falls back to MinGW.
+          # SCons 4.11.1 supports VS 2026; keep 4.8.1 for 4.3.
+          scons-version: ${{ inputs.godot_line == '4.8' && '4.11.1' || '4.8.1' }}
 
       - name: Install llvm-mingw
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.arm) }}
