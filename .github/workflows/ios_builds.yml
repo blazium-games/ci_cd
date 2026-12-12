@@ -298,7 +298,8 @@ jobs:
         run: |
           rm -rf ios_xcode
           HERE=$(pwd)
-          cp -r misc/dist/ios_xcode ios_xcode
+          # 4.8 renamed the Xcode template folder to apple_embedded_xcode.
+          cp -r misc/dist/${{ inputs.godot_line == '4.8' && 'apple_embedded_xcode' || 'ios_xcode' }} ios_xcode
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.simulator.a" ios_xcode/libgodot.ios.release.xcframework/ios-arm64_x86_64-simulator/libgodot.a
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.simulator.a" ios_xcode/libgodot.ios.debug.xcframework/ios-arm64_x86_64-simulator/libgodot.a
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.a" ios_xcode/libgodot.ios.release.xcframework/ios-arm64/libgodot.a
