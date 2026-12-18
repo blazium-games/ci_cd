@@ -1,0 +1,247 @@
+name: Deploy to blazium.games
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_version:
+        description: "Blazium Engine version (e.g. 0.9.36). Leave empty to use the latest release for deploy_channel."
+        required: false
+        type: string
+        default: ""
+      deploy_channel:
+        description: "Engine deploy channel (release -> stable, prerelease -> beta, nightly -> nightly)"
+        required: true
+        type: choice
+        default: release
+        options:
+          - release
+          - prerelease
+          - nightly
+      include_editors:
+        description: "Upload Blazium Engine editor builds"
+        required: false
+        type: boolean
+        default: true
+      include_templates:
+        description: "Upload Blazium Engine export templates (.tpz)"
+        required: false
+        type: boolean
+        default: true
+      include_hub:
+        description: "Upload Blazium Hub installers from blazium-games/blazium-hub releases"
+        required: false
+        type: boolean
+        default: true
+      hub_version:
+        description: "Blazium Hub version or tag (e.g. 0.1.27). Leave empty for the latest release."
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Download, stage, and validate chauffeur specs without uploading"
+        required: false
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      new_version:
+        description: "Blazium Engine version to deploy (e.g. 0.9.36)"
+        required: true
+        type: string
+      external_status:
+        description: "Deploy channel (release, prerelease, nightly)"
+        required: true
+        type: string
+      engine_reference:
+        description: "Engine line reference (e.g. blazium-dev or blazium_4.8)"
+        required: false
+        type: string
+        default: blazium-dev
+      include_editors:
+        description: "Upload Blazium Engine editor builds"
+        required: false
+        type: boolean
+        default: true
+      include_templates:
+        description: "Upload Blazium Engine export templates (.tpz)"
+        required: false
+        type: boolean
+        default: true
+      include_hub:
+        description: "Upload Blazium Hub installers from blazium-games/blazium-hub releases"
+        required: false
+        type: boolean
+        default: true
+      hub_version:
+        description: "Optional Blazium Hub version or tag. Empty uses latest release."
+        required: false
+        type: string
+        default: ""
+      dry_run:
+        description: "Validate chauffeur specs locally without uploading"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-blazium-games-deploy-${{ inputs.external_status || inputs.deploy_channel || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-blazium-games:
+    name: Deploy to blazium.games (engine/blazium-engine)
+    runs-on: ubuntu-latest
+    env:
+      BLAZIUM_ACCESS_TOKEN: ${{ secrets.BLAZIUM_ACCESS_TOKEN }}
+      BLAZIUM_SECRET_KEY: ${{ secrets.BLAZIUM_SECRET_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      DEPLOY_CHANNEL: ${{ inputs.external_status || inputs.deploy_channel || 'release' }}
+      REQUESTED_ENGINE_VERSION: ${{ inputs.new_version || inputs.engine_version || '' }}
+      REQUESTED_HUB_VERSION: ${{ inputs.hub_version || '' }}
+      INCLUDE_EDITORS: ${{ inputs.include_editors }}
+      INCLUDE_TEMPLATES: ${{ inputs.include_templates }}
+      INCLUDE_HUB: ${{ inputs.include_hub }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Checkout ci_cd repository
+        uses: actions/checkout@v4
+
+      - name: Install chauffeur CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/chauffeur.zip https://cdn.blazium.online/tools/chauffeur/linux-amd64/latest/archive/default
+          unzip -o /tmp/chauffeur.zip chauffeur -d /tmp/chauffeur-bin
+          chmod +x /tmp/chauffeur-bin/chauffeur
+          echo "/tmp/chauffeur-bin" >> "$GITHUB_PATH"
+          /tmp/chauffeur-bin/chauffeur --version
+
+      - name: Verify blazium.games deploy key
+        if: env.DRY_RUN != 'true'
+        run: |
+          set -euo pipefail
+          if [ -z "${BLAZIUM_ACCESS_TOKEN:-}" ] || [ -z "${BLAZIUM_SECRET_KEY:-}" ]; then
+            echo "::error::Repository secrets BLAZIUM_ACCESS_TOKEN and BLAZIUM_SECRET_KEY must be configured."
+            exit 1
+          fi
+          INFO_JSON=$(chauffeur info --json)
+          echo "Authenticated to blazium.games target:"
+          printf '%s\n' "$INFO_JSON" | jq '{ok, game: (.game // .)}'
+
+      - name: Resolve Blazium Engine release tag
+        id: engine_release
+        if: env.INCLUDE_EDITORS == 'true' || env.INCLUDE_TEMPLATES == 'true'
+        run: |
+          set -euo pipefail
+          VER="${REQUESTED_ENGINE_VERSION#v}"
+          if [ -n "$VER" ]; then
+            if [ "$DEPLOY_CHANNEL" = "release" ]; then
+              TAG="v${VER}"
+            else
+              TAG="v${VER}-${DEPLOY_CHANNEL}"
+            fi
+          else
+            RELEASES_JSON=$(gh api "repos/blazium-games/blazium/releases?per_page=30")
+            case "$DEPLOY_CHANNEL" in
+              release)
+                TAG=$(printf '%s' "$RELEASES_JSON" | jq -r '[.[] | select(.draft == false and .prerelease == false and ((.tag_name | endswith("-nightly") or endswith("-prerelease")) | not))][0].tag_name // empty')
+                ;;
+              prerelease)
+                TAG=$(printf '%s' "$RELEASES_JSON" | jq -r '[.[] | select(.draft == false and (.tag_name | endswith("-prerelease")))][0].tag_name // empty')
+                ;;
+              nightly)
+                TAG=$(printf '%s' "$RELEASES_JSON" | jq -r '[.[] | select(.draft == false and (.tag_name | endswith("-nightly")))][0].tag_name // empty')
+                ;;
+              *)
+                echo "::error::Unsupported deploy channel: $DEPLOY_CHANNEL"
+                exit 1
+                ;;
+            esac
+            if [ -z "$TAG" ]; then
+              echo "::error::Could not find a published blazium-games/blazium release for channel '${DEPLOY_CHANNEL}'."
+              exit 1
+            fi
+            VER="${TAG#v}"
+            VER="${VER%-${DEPLOY_CHANNEL}}"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Blazium Engine release: tag=${TAG}, version=${VER}"
+
+      - name: Download Blazium Engine release assets
+        if: env.INCLUDE_EDITORS == 'true' || env.INCLUDE_TEMPLATES == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/engine_assets"
+          TAG="${{ steps.engine_release.outputs.tag }}"
+          PATTERNS=()
+          if [ "$INCLUDE_EDITORS" = "true" ]; then
+            PATTERNS+=(-p "BlaziumEditor_v*.zip")
+          fi
+          if [ "$INCLUDE_TEMPLATES" = "true" ]; then
+            PATTERNS+=(-p "Blazium_v*_export_templates.tpz")
+          fi
+          gh release download "$TAG" \
+            --repo blazium-games/blazium \
+            --dir "${RUNNER_TEMP}/engine_assets" \
+            "${PATTERNS[@]}"
+          ls -lh "${RUNNER_TEMP}/engine_assets"
+
+      - name: Resolve Blazium Hub release tag
+        id: hub_release
+        if: env.INCLUDE_HUB == 'true'
+        run: |
+          set -euo pipefail
+          if [ -n "$REQUESTED_HUB_VERSION" ]; then
+            VER="${REQUESTED_HUB_VERSION#v}"
+            TAG="v${VER}"
+            PRERELEASE=$(gh api "repos/blazium-games/blazium-hub/releases/tags/${TAG}" --jq '.prerelease')
+          else
+            RELEASE_JSON=$(gh api "repos/blazium-games/blazium-hub/releases/latest")
+            TAG=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
+            PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
+            if [ -z "$TAG" ]; then
+              echo "::error::Could not resolve latest release from blazium-games/blazium-hub."
+              exit 1
+            fi
+            VER="${TAG#v}"
+          fi
+
+          HUB_CHANNEL="stable"
+          if [ "$PRERELEASE" = "true" ]; then
+            HUB_CHANNEL="beta"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "channel=${HUB_CHANNEL}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Blazium Hub release: tag=${TAG}, version=${VER}, channel=${HUB_CHANNEL}"
+
+      - name: Download Blazium Hub installer assets
+        if: env.INCLUDE_HUB == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/hub_assets"
+          TAG="${{ steps.hub_release.outputs.tag }}"
+          gh release download "$TAG" \
+            --repo blazium-games/blazium-hub \
+            --dir "${RUNNER_TEMP}/hub_assets" \
+            -p "BlaziumHub-Setup-*-x86_64.exe" \
+            -p "BlaziumHub-Setup-*-x86_32.exe" \
+            -p "blazium-hub_*_amd64.deb*" \
+            -p "blazium-hub_*_i386.deb*"
+          ls -lh "${RUNNER_TEMP}/hub_assets"
+
+      - name: Upload releases to blazium.games (draft listing preserved)
+        env:
+          ENGINE_DIR: ${{ runner.temp }}/engine_assets
+          HUB_DIR: ${{ runner.temp }}/hub_assets
+          ENGINE_VERSION: ${{ steps.engine_release.outputs.version }}
+          HUB_VERSION: ${{ steps.hub_release.outputs.version }}
+          HUB_CHANNEL: ${{ steps.hub_release.outputs.channel }}
+        run: |
+          set -euo pipefail
+          bash ./.github/scripts/upload_blazium_games.sh

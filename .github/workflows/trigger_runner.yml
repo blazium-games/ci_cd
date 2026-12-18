@@ -37,7 +37,7 @@ on:
         type: string
         default: ''
       deploy:
-        description: 'Deploy (comma-separated list like templates, editors)'
+        description: 'Deploy (comma-separated list like templates, editors, platforms, walledgardens, blazium_games)'
         required: true
         type: string
         default: 'templates,editors'

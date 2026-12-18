@@ -1,0 +1,159 @@
+name: Upload Build to blazium.games
+description: Register a build and upload its files to blazium.games using chauffeur without changing listing visibility.
+
+inputs:
+  chauffeur_bin:
+    description: Path to the chauffeur executable
+    required: false
+    default: chauffeur
+  files_dir:
+    description: Directory containing the files to upload for this build
+    required: true
+  version:
+    description: Build version string (e.g. 0.9.36 or 0.1.27)
+    required: true
+  os:
+    description: Target OS (windows, macos, linux, android, ios, web, any)
+    required: true
+  arch:
+    description: Target architecture (x86_64, x86, arm64, arm32, arm, universal, wasm32, wasm)
+    required: true
+  channel:
+    description: Target release channel (stable, beta, nightly, etc.)
+    required: false
+    default: stable
+  build_type:
+    description: Build asset type (application or game)
+    required: false
+    default: application
+  title:
+    description: Build release title
+    required: true
+  description:
+    description: Build release description
+    required: true
+  app_id:
+    description: Optional non-main app id (1-32 lowercase letters, digits, or dashes)
+    required: false
+    default: ""
+  app_name:
+    description: Optional display name for a non-main app
+    required: false
+    default: ""
+  dry_run:
+    description: Validate specs locally without uploading to blazium.games
+    required: false
+    default: "false"
+
+outputs:
+  build_id:
+    description: Registered blazium.games build ID
+    value: ${{ steps.upload.outputs.build_id }}
+  file_uid:
+    description: Uploaded blazium.games file UID
+    value: ${{ steps.upload.outputs.file_uid }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Register and upload build via chauffeur
+      id: upload
+      shell: bash
+      env:
+        CHAUFFEUR_BIN: ${{ inputs.chauffeur_bin }}
+        FILES_DIR: ${{ inputs.files_dir }}
+        BUILD_VERSION: ${{ inputs.version }}
+        BUILD_OS: ${{ inputs.os }}
+        BUILD_ARCH: ${{ inputs.arch }}
+        BUILD_CHANNEL: ${{ inputs.channel }}
+        BUILD_TYPE: ${{ inputs.build_type }}
+        BUILD_TITLE: ${{ inputs.title }}
+        BUILD_DESCRIPTION: ${{ inputs.description }}
+        APP_ID: ${{ inputs.app_id }}
+        APP_NAME: ${{ inputs.app_name }}
+        DRY_RUN: ${{ inputs.dry_run }}
+      run: |
+        set -euo pipefail
+
+        if [ ! -d "$FILES_DIR" ]; then
+          echo "::error::Files directory does not exist: $FILES_DIR"
+          exit 1
+        fi
+
+        if [ -z "$(find "$FILES_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+          echo "::error::Files directory is empty: $FILES_DIR"
+          exit 1
+        fi
+
+        META_DIR=$(mktemp -d)
+        trap 'rm -rf "$META_DIR"; rm -f "${FILES_DIR}/addfiles.yml"' EXIT
+
+        {
+          echo "version: v1"
+          echo "spec: build"
+          echo "asset:"
+          printf '  title: %s\n' "$(printf '%s' "$BUILD_TITLE" | jq -Rs .)"
+          printf '  type: %s\n' "$(printf '%s' "$BUILD_TYPE" | jq -Rs .)"
+          printf '  description: %s\n' "$(printf '%s' "$BUILD_DESCRIPTION" | jq -Rs .)"
+          printf '  version: %s\n' "$(printf '%s' "$BUILD_VERSION" | jq -Rs .)"
+          if [ -n "$APP_ID" ]; then
+            echo "  app:"
+            printf '    id: %s\n' "$(printf '%s' "$APP_ID" | jq -Rs .)"
+            if [ -n "$APP_NAME" ]; then
+              printf '    name: %s\n' "$(printf '%s' "$APP_NAME" | jq -Rs .)"
+            fi
+          fi
+          echo "  platforms:"
+          printf '    - os: %s\n' "$BUILD_OS"
+          printf '      arch: %s\n' "$BUILD_ARCH"
+          printf '      channel: %s\n' "$BUILD_CHANNEL"
+        } > "${META_DIR}/build.yml"
+
+        rm -f "${FILES_DIR}/addfiles.yml"
+
+        SETFILES_ARGS=(
+          setfiles
+          --files .
+          --version "$BUILD_VERSION"
+          --type "$BUILD_TYPE"
+          --os "$BUILD_OS"
+          --arch "$BUILD_ARCH"
+          --channel "$BUILD_CHANNEL"
+        )
+        if [ -n "$APP_ID" ]; then
+          SETFILES_ARGS+=(--app "$APP_ID")
+          if [ -n "$APP_NAME" ]; then
+            SETFILES_ARGS+=(--app-name "$APP_NAME")
+          fi
+        fi
+
+        (cd "$FILES_DIR" && "$CHAUFFEUR_BIN" "${SETFILES_ARGS[@]}")
+
+        if [ "$DRY_RUN" = "true" ]; then
+          echo "Dry run enabled; validated specs for ${APP_ID:-main} ${BUILD_OS}/${BUILD_ARCH} (${BUILD_CHANNEL}) v${BUILD_VERSION}."
+          echo "build_id=" >> "$GITHUB_OUTPUT"
+          echo "file_uid=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        if [ -z "${BLAZIUM_ACCESS_TOKEN:-}" ] || [ -z "${BLAZIUM_SECRET_KEY:-}" ]; then
+          echo "::error::BLAZIUM_ACCESS_TOKEN and BLAZIUM_SECRET_KEY must be set in the environment."
+          exit 1
+        fi
+
+        BUILD_JSON=$("$CHAUFFEUR_BIN" build --asset "${META_DIR}/build.yml" --json)
+        BUILD_ID=$(printf '%s' "$BUILD_JSON" | jq -r '.builds[0].build_id // empty')
+        if [ -z "$BUILD_ID" ]; then
+          echo "::error::chauffeur build did not return a build_id."
+          printf '%s\n' "$BUILD_JSON" >&2
+          exit 1
+        fi
+
+        FILES_JSON=$(cd "$FILES_DIR" && "$CHAUFFEUR_BIN" addfiles --asset addfiles.yml --json)
+        FILE_UID=$(printf '%s' "$FILES_JSON" | jq -r '.builds[0].file_uid // empty')
+        CHECKSUM=$(printf '%s' "$FILES_JSON" | jq -r '.builds[0].checksum // empty')
+
+        echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+        echo "file_uid=$FILE_UID" >> "$GITHUB_OUTPUT"
+
+        echo "- **${APP_ID:-main}** (${BUILD_OS}/${BUILD_ARCH}, channel \`${BUILD_CHANNEL}\`, v\`${BUILD_VERSION}\`): build \`${BUILD_ID}\`, file \`${FILE_UID}\`, sha256 \`${CHECKSUM}\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
