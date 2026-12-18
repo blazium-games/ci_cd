@@ -323,12 +323,14 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-cache-restore
         with:
-          cache-name: ${{ matrix.cache-name }}
+          cache-name: ${{ matrix.config.cache-name }}
         continue-on-error: true
 
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
+        with:
+          scons-version: ${{ inputs.godot_line == '4.8' && '4.11.1' || '4.8.1' }}
 
       - name: Setup GCC problem matcher
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -724,6 +726,8 @@ jobs:
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
+        with:
+          scons-version: ${{ inputs.godot_line == '4.8' && '4.11.1' || '4.8.1' }}
 
       - name: Setup GCC problem matcher
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
