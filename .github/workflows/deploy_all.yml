@@ -307,3 +307,27 @@ jobs:
       android-build: ${{ inputs.android-build }}
       web-build: ${{ inputs.web-build }}
       release_url: ${{ needs.changelog-deploy.outputs.release_url }}
+
+
+  blazium-games-deploy:
+    name: 📊 Deploy to blazium.games
+    needs: [changelog-deploy, editor-deploy, template-deploy]
+    if: >-
+      always() &&
+      !cancelled() &&
+      contains(github.event.client_payload.deploy, 'blazium_games') &&
+      needs.changelog-deploy.result == 'success' &&
+      needs.editor-deploy.result != 'failure' &&
+      needs.editor-deploy.result != 'cancelled' &&
+      needs.template-deploy.result != 'failure' &&
+      needs.template-deploy.result != 'cancelled'
+    uses: ./.github/workflows/blazium_games_deploy.yml
+    secrets: inherit
+    with:
+      new_version: ${{ inputs.new_version }}
+      external_status: ${{ inputs.external_status }}
+      engine_reference: ${{ inputs.engine_reference }}
+      include_editors: ${{ needs.editor-deploy.result != 'skipped' || !contains(github.event.client_payload.deploy, 'templates') }}
+      include_templates: ${{ needs.template-deploy.result != 'skipped' || !contains(github.event.client_payload.deploy, 'editors') }}
+      include_hub: true
+

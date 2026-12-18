@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# Stage and upload Blazium Engine editors, export templates, and Blazium Hub
+# installers to the blazium.games storefront (engine/blazium-engine) via
+# chauffeur. Never prints secrets and never changes listing visibility.
+set -euo pipefail
+
+CHAUFFEUR_BIN="${CHAUFFEUR_BIN:-chauffeur}"
+ENGINE_DIR="${ENGINE_DIR:-}"
+HUB_DIR="${HUB_DIR:-}"
+ENGINE_VERSION="${ENGINE_VERSION:-}"
+DEPLOY_CHANNEL="${DEPLOY_CHANNEL:-release}"
+HUB_VERSION="${HUB_VERSION:-}"
+HUB_CHANNEL="${HUB_CHANNEL:-stable}"
+INCLUDE_EDITORS="${INCLUDE_EDITORS:-true}"
+INCLUDE_TEMPLATES="${INCLUDE_TEMPLATES:-true}"
+INCLUDE_HUB="${INCLUDE_HUB:-true}"
+DRY_RUN="${DRY_RUN:-false}"
+BUILD_TYPE="${BUILD_TYPE:-application}"
+SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+map_channel() {
+  case "$1" in
+    release) echo "stable" ;;
+    prerelease) echo "beta" ;;
+    nightly) echo "nightly" ;;
+    *)
+      echo "Error: unsupported deploy channel '$1' (expected release, prerelease, or nightly)." >&2
+      exit 1
+      ;;
+  esac
+}
+
+if ! command -v "$CHAUFFEUR_BIN" >/dev/null 2>&1 && [ ! -x "$CHAUFFEUR_BIN" ]; then
+  echo "Error: chauffeur executable not found: $CHAUFFEUR_BIN" >&2
+  exit 1
+fi
+
+if [ "$DRY_RUN" != "true" ]; then
+  if [ -z "${BLAZIUM_ACCESS_TOKEN:-}" ] || [ -z "${BLAZIUM_SECRET_KEY:-}" ]; then
+    echo "Error: BLAZIUM_ACCESS_TOKEN and BLAZIUM_SECRET_KEY must be set in the environment." >&2
+    exit 1
+  fi
+fi
+
+WORK_ROOT=$(mktemp -d)
+trap 'rm -rf "$WORK_ROOT"' EXIT
+
+UPLOADED_COUNT=0
+
+upload_staged_dir() {
+  local staging_dir="$1"
+  local version="$2"
+  local os_name="$3"
+  local arch="$4"
+  local channel="$5"
+  local title="$6"
+  local description="$7"
+  local app_id="${8:-}"
+  local app_name="${9:-}"
+
+  local meta_dir="${WORK_ROOT}/meta"
+  rm -rf "$meta_dir"
+  mkdir -p "$meta_dir"
+
+  {
+    echo "version: v1"
+    echo "spec: build"
+    echo "asset:"
+    printf '  title: %s\n' "$(printf '%s' "$title" | jq -Rs .)"
+    printf '  type: %s\n' "$(printf '%s' "$BUILD_TYPE" | jq -Rs .)"
+    printf '  description: %s\n' "$(printf '%s' "$description" | jq -Rs .)"
+    printf '  version: %s\n' "$(printf '%s' "$version" | jq -Rs .)"
+    if [ -n "$app_id" ]; then
+      echo "  app:"
+      printf '    id: %s\n' "$(printf '%s' "$app_id" | jq -Rs .)"
+      if [ -n "$app_name" ]; then
+        printf '    name: %s\n' "$(printf '%s' "$app_name" | jq -Rs .)"
+      fi
+    fi
+    echo "  platforms:"
+    printf '    - os: %s\n' "$os_name"
+    printf '      arch: %s\n' "$arch"
+    printf '      channel: %s\n' "$channel"
+  } > "${meta_dir}/build.yml"
+
+  rm -f "${staging_dir}/addfiles.yml"
+
+  local setfiles_args=(
+    setfiles
+    --files .
+    --version "$version"
+    --type "$BUILD_TYPE"
+    --os "$os_name"
+    --arch "$arch"
+    --channel "$channel"
+  )
+  if [ -n "$app_id" ]; then
+    setfiles_args+=(--app "$app_id")
+    if [ -n "$app_name" ]; then
+      setfiles_args+=(--app-name "$app_name")
+    fi
+  fi
+
+  (cd "$staging_dir" && "$CHAUFFEUR_BIN" "${setfiles_args[@]}")
+
+  local label="${app_id:-main} ${os_name}/${arch} (${channel}) v${version}"
+  if [ "$DRY_RUN" = "true" ]; then
+    echo "[dry-run] Validated specs for ${label}"
+    echo "- [dry-run] **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`)" >> "$SUMMARY_FILE"
+    UPLOADED_COUNT=$((UPLOADED_COUNT + 1))
+    return 0
+  fi
+
+  echo "Registering build for ${label}..."
+  local build_json
+  build_json=$("$CHAUFFEUR_BIN" build --asset "${meta_dir}/build.yml" --json)
+  local build_id
+  build_id=$(printf '%s' "$build_json" | jq -r '.builds[0].build_id // empty')
+  if [ -z "$build_id" ]; then
+    echo "Error: chauffeur build did not return a build_id for ${label}" >&2
+    printf '%s\n' "$build_json" >&2
+    exit 1
+  fi
+
+  echo "Uploading files for ${label} (build_id=${build_id})..."
+  local files_json
+  files_json=$(cd "$staging_dir" && "$CHAUFFEUR_BIN" addfiles --asset addfiles.yml --json)
+  local file_uid checksum
+  file_uid=$(printf '%s' "$files_json" | jq -r '.builds[0].file_uid // empty')
+  checksum=$(printf '%s' "$files_json" | jq -r '.builds[0].checksum // empty')
+
+  rm -f "${staging_dir}/addfiles.yml"
+
+  echo "- **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`): build \`${build_id}\`, file \`${file_uid}\`, sha256 \`${checksum}\`" >> "$SUMMARY_FILE"
+  UPLOADED_COUNT=$((UPLOADED_COUNT + 1))
+}
+
+upload_zip_extracted() {
+  local zip_path="$1"
+  local version="$2"
+  local os_name="$3"
+  local arch="$4"
+  local channel="$5"
+  local title="$6"
+  local description="$7"
+  local app_id="${8:-}"
+  local app_name="${9:-}"
+
+  if [ ! -f "$zip_path" ]; then
+    echo "Notice: artifact not present, skipping: $(basename "$zip_path")"
+    return 0
+  fi
+
+  local stage="${WORK_ROOT}/stage_$(basename "$zip_path" .zip)"
+  rm -rf "$stage"
+  mkdir -p "$stage"
+  unzip -q "$zip_path" -d "$stage"
+
+  upload_staged_dir "$stage" "$version" "$os_name" "$arch" "$channel" "$title" "$description" "$app_id" "$app_name"
+  rm -rf "$stage"
+}
+
+upload_raw_files() {
+  local stage_name="$1"
+  local version="$2"
+  local os_name="$3"
+  local arch="$4"
+  local channel="$5"
+  local title="$6"
+  local description="$7"
+  local app_id="$8"
+  local app_name="$9"
+  shift 9
+
+  local stage="${WORK_ROOT}/stage_${stage_name}"
+  rm -rf "$stage"
+  mkdir -p "$stage"
+
+  local copied=0
+  for src in "$@"; do
+    if [ -f "$src" ]; then
+      cp "$src" "$stage/"
+      copied=$((copied + 1))
+    fi
+  done
+
+  if [ "$copied" -eq 0 ]; then
+    echo "Notice: no files present for ${stage_name}, skipping."
+    return 0
+  fi
+
+  upload_staged_dir "$stage" "$version" "$os_name" "$arch" "$channel" "$title" "$description" "$app_id" "$app_name"
+  rm -rf "$stage"
+}
+
+STORE_CHANNEL=$(map_channel "$DEPLOY_CHANNEL")
+
+echo "### blazium.games Storefront Upload Summary" >> "$SUMMARY_FILE"
+
+if [ "$INCLUDE_EDITORS" = "true" ]; then
+  if [ -z "$ENGINE_DIR" ] || [ -z "$ENGINE_VERSION" ]; then
+    echo "Error: ENGINE_DIR and ENGINE_VERSION are required when INCLUDE_EDITORS=true." >&2
+    exit 1
+  fi
+
+  BASE="BlaziumEditor_v${ENGINE_VERSION}"
+  EDITOR_TITLE="Blazium Engine v${ENGINE_VERSION}"
+  EDITOR_DESC="Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) editor build."
+  MONO_DESC="Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) .NET editor build."
+  BEFORE_EDITORS="$UPLOADED_COUNT"
+
+  # Main app: standard Blazium Engine Editor builds
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.64bit.zip" "$ENGINE_VERSION" windows x86_64 "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.32bit.zip" "$ENGINE_VERSION" windows x86 "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.arm64.zip" "$ENGINE_VERSION" windows arm64 "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_linux.x86_64.zip" "$ENGINE_VERSION" linux x86_64 "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_linux.x86_32.zip" "$ENGINE_VERSION" linux x86 "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_macos.zip" "$ENGINE_VERSION" macos universal "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_android.zip" "$ENGINE_VERSION" android universal "$STORE_CHANNEL" "$EDITOR_TITLE" "$EDITOR_DESC" "" ""
+
+  # .NET (Mono) Editor builds
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.mono.64bit.zip" "$ENGINE_VERSION" windows x86_64 "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.mono.32bit.zip" "$ENGINE_VERSION" windows x86 "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_windows.mono.arm64.zip" "$ENGINE_VERSION" windows arm64 "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_linux.mono.x86_64.zip" "$ENGINE_VERSION" linux x86_64 "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_linux.mono.x86_32.zip" "$ENGINE_VERSION" linux x86 "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_macos.mono.zip" "$ENGINE_VERSION" macos universal "$STORE_CHANNEL" "$EDITOR_TITLE (.NET)" "$MONO_DESC" "editor-mono" "Blazium Engine Editor (.NET)"
+
+  # XR Android Editor builds
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_android.meta.zip" "$ENGINE_VERSION" android universal "$STORE_CHANNEL" "$EDITOR_TITLE (Meta Quest)" "Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) editor build for Meta Quest." "editor-meta" "Blazium Engine Editor (Meta Quest)"
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_android.pico.zip" "$ENGINE_VERSION" android universal "$STORE_CHANNEL" "$EDITOR_TITLE (PICO)" "Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) editor build for PICO." "editor-pico" "Blazium Engine Editor (PICO)"
+
+  # Self-hostable Web Editor archive (os=any so it is downloadable as an application archive)
+  upload_zip_extracted "${ENGINE_DIR}/${BASE}_web.zip" "$ENGINE_VERSION" any wasm32 "$STORE_CHANNEL" "$EDITOR_TITLE (Web Editor)" "Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) self-hostable web editor archive." "web-editor" "Blazium Engine Web Editor"
+
+  if [ "$UPLOADED_COUNT" -eq "$BEFORE_EDITORS" ]; then
+    echo "Error: INCLUDE_EDITORS=true but no editor archives were found in ${ENGINE_DIR} for v${ENGINE_VERSION}." >&2
+    exit 1
+  fi
+fi
+
+if [ "$INCLUDE_TEMPLATES" = "true" ]; then
+  if [ -z "$ENGINE_DIR" ] || [ -z "$ENGINE_VERSION" ]; then
+    echo "Error: ENGINE_DIR and ENGINE_VERSION are required when INCLUDE_TEMPLATES=true." >&2
+    exit 1
+  fi
+
+  TPL_BASE="Blazium_v${ENGINE_VERSION}"
+  BEFORE_TEMPLATES="$UPLOADED_COUNT"
+
+  upload_raw_files "export_templates" "$ENGINE_VERSION" any universal "$STORE_CHANNEL" \
+    "Blazium Engine v${ENGINE_VERSION} Export Templates" \
+    "Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) export templates (.tpz)." \
+    "export-templates" "Blazium Engine Export Templates" \
+    "${ENGINE_DIR}/${TPL_BASE}_export_templates.tpz"
+
+  upload_raw_files "export_templates_mono" "$ENGINE_VERSION" any universal "$STORE_CHANNEL" \
+    "Blazium Engine v${ENGINE_VERSION} Export Templates (.NET)" \
+    "Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) .NET export templates (.tpz)." \
+    "export-templates-mono" "Blazium Engine Export Templates (.NET)" \
+    "${ENGINE_DIR}/${TPL_BASE}_mono_export_templates.tpz"
+
+  if [ "$UPLOADED_COUNT" -eq "$BEFORE_TEMPLATES" ]; then
+    echo "Error: INCLUDE_TEMPLATES=true but no export template .tpz files were found in ${ENGINE_DIR} for v${ENGINE_VERSION}." >&2
+    exit 1
+  fi
+fi
+
+if [ "$INCLUDE_HUB" = "true" ]; then
+  if [ -z "$HUB_DIR" ] || [ -z "$HUB_VERSION" ]; then
+    echo "Error: HUB_DIR and HUB_VERSION are required when INCLUDE_HUB=true." >&2
+    exit 1
+  fi
+
+  HUB_TITLE="Blazium Hub v${HUB_VERSION}"
+  HUB_DESC="Blazium Hub v${HUB_VERSION} desktop installer for managing Blazium Engine installations and projects."
+  BEFORE_HUB="$UPLOADED_COUNT"
+
+  upload_raw_files "hub_win_x64" "$HUB_VERSION" windows x86_64 "$HUB_CHANNEL" \
+    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
+    "${HUB_DIR}/BlaziumHub-Setup-${HUB_VERSION}-x86_64.exe"
+
+  upload_raw_files "hub_win_x86" "$HUB_VERSION" windows x86 "$HUB_CHANNEL" \
+    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
+    "${HUB_DIR}/BlaziumHub-Setup-${HUB_VERSION}-x86_32.exe"
+
+  upload_raw_files "hub_linux_x64" "$HUB_VERSION" linux x86_64 "$HUB_CHANNEL" \
+    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
+    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_amd64.deb" \
+    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_amd64.deb.sig"
+
+  upload_raw_files "hub_linux_x86" "$HUB_VERSION" linux x86 "$HUB_CHANNEL" \
+    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
+    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_i386.deb" \
+    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_i386.deb.sig"
+
+  if [ "$UPLOADED_COUNT" -eq "$BEFORE_HUB" ]; then
+    echo "Error: INCLUDE_HUB=true but no Blazium Hub installer artifacts were found in ${HUB_DIR} for v${HUB_VERSION}." >&2
+    exit 1
+  fi
+fi
+
+echo "Completed blazium.games deploy: ${UPLOADED_COUNT} build(s) processed."
