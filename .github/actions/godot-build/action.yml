@@ -49,7 +49,7 @@ runs:
         # Editor identity is passed on the CLI to the crash reporter sidecar and must stay non-empty.
         # Do not stamp reporter_sha256 on official editors; Hub resolves the sidecar by filename only.
         if [ "${{ inputs.target }}" = "editor" ]; then
-          EDITOR_IDENTITY="editor_crash_reporter=yes editor_analytics=yes editor_app_id=blazium-editor editor_crash_reporter_endpoint=https://crash.blazium.app/v1/reports editor_analytics_endpoint=https://crash.blazium.app/v1/events"
+          EDITOR_IDENTITY="editor_crash_reporter=yes editor_analytics=yes editor_app_id=5372c6e5-68ec-4251-938b-16b21258f34c editor_crash_reporter_endpoint=https://api.blazium.online/api/v1/public/crashes editor_analytics_endpoint=https://api.blazium.online/api/v1/public/events"
           if [ -n "${EDITOR_BUILD_ID:-}" ]; then
             EDITOR_IDENTITY="$EDITOR_IDENTITY editor_build_id=${EDITOR_BUILD_ID}"
           fi

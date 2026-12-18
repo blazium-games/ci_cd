@@ -373,7 +373,7 @@ jobs:
           chmod +x Blazium${MONO_SUFFIX}.app/Contents/MacOS/Blazium
 
           # Set version
-          sed -i '' -e "s/4.3/${{ inputs.new_version }}/" Blazium${MONO_SUFFIX}.app/Contents/Info.plist
+          sed -i '' -e "s/${{ inputs.godot_line }}/${{ inputs.new_version }}/" Blazium${MONO_SUFFIX}.app/Contents/Info.plist
 
           codesign --deep --force --options=runtime --verbose --timestamp \
             --entitlements $ENTITLEMENTS_FILE --sign "${{ env.APPLE_SIGNING_IDENTITY }}" \

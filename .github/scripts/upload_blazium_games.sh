@@ -8,6 +8,8 @@ CHAUFFEUR_BIN="${CHAUFFEUR_BIN:-chauffeur}"
 ENGINE_DIR="${ENGINE_DIR:-}"
 HUB_DIR="${HUB_DIR:-}"
 ENGINE_VERSION="${ENGINE_VERSION:-}"
+ENGINE_REFERENCE="${ENGINE_REFERENCE:-}"
+GODOT_LINE="${GODOT_LINE:-}"
 DEPLOY_CHANNEL="${DEPLOY_CHANNEL:-release}"
 HUB_VERSION="${HUB_VERSION:-}"
 HUB_CHANNEL="${HUB_CHANNEL:-stable}"
@@ -194,8 +196,14 @@ upload_raw_files() {
 }
 
 STORE_CHANNEL=$(map_channel "$DEPLOY_CHANNEL")
+LINE_LABEL=""
+if [ -n "$GODOT_LINE" ]; then
+  LINE_LABEL=" (Godot ${GODOT_LINE} line)"
+elif [ -n "$ENGINE_REFERENCE" ]; then
+  LINE_LABEL=" (${ENGINE_REFERENCE})"
+fi
 
-echo "### blazium.games Storefront Upload Summary" >> "$SUMMARY_FILE"
+echo "### blazium.games Storefront Upload Summary${LINE_LABEL}" >> "$SUMMARY_FILE"
 
 if [ "$INCLUDE_EDITORS" = "true" ]; then
   if [ -z "$ENGINE_DIR" ] || [ -z "$ENGINE_VERSION" ]; then
@@ -205,8 +213,8 @@ if [ "$INCLUDE_EDITORS" = "true" ]; then
 
   BASE="BlaziumEditor_v${ENGINE_VERSION}"
   EDITOR_TITLE="Blazium Engine v${ENGINE_VERSION}"
-  EDITOR_DESC="Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) editor build."
-  MONO_DESC="Blazium Engine v${ENGINE_VERSION} (${STORE_CHANNEL}) .NET editor build."
+  EDITOR_DESC="Blazium Engine v${ENGINE_VERSION}${LINE_LABEL} (${STORE_CHANNEL}) editor build."
+  MONO_DESC="Blazium Engine v${ENGINE_VERSION}${LINE_LABEL} (${STORE_CHANNEL}) .NET editor build."
   BEFORE_EDITORS="$UPLOADED_COUNT"
 
   # Main app: standard Blazium Engine Editor builds

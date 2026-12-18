@@ -57,6 +57,11 @@ on:
         required: false
         type: string
         default: blazium-dev
+      godot_line:
+        description: "Godot line (e.g. 4.3 or 4.8)"
+        required: false
+        type: string
+        default: ""
       include_editors:
         description: "Upload Blazium Engine editor builds"
         required: false
@@ -112,11 +117,17 @@ jobs:
       - name: Install chauffeur CLI
         run: |
           set -euo pipefail
-          curl -fsSL -o /tmp/chauffeur.zip https://cdn.blazium.online/tools/chauffeur/linux-amd64/latest/archive/default
-          unzip -o /tmp/chauffeur.zip chauffeur -d /tmp/chauffeur-bin
-          chmod +x /tmp/chauffeur-bin/chauffeur
-          echo "/tmp/chauffeur-bin" >> "$GITHUB_PATH"
-          /tmp/chauffeur-bin/chauffeur --version
+          mkdir -p /tmp/chauffeur-bin
+          if curl -fsSL -o /tmp/chauffeur.zip https://cdn.blazium.online/tools/chauffeur/linux-amd64/latest/archive/default; then
+            unzip -o /tmp/chauffeur.zip chauffeur -d /tmp/chauffeur-bin
+            chmod +x /tmp/chauffeur-bin/chauffeur
+            export PATH="/tmp/chauffeur-bin:$PATH"
+            echo "/tmp/chauffeur-bin" >> "$GITHUB_PATH"
+          else
+            echo "::warning::Failed to download chauffeur from CDN; falling back to @blazium-games/cli via npm"
+            npm install -g @blazium-games/cli
+          fi
+          chauffeur --version
 
       - name: Verify blazium.games deploy key
         if: env.DRY_RUN != 'true'
@@ -183,6 +194,7 @@ jobs:
           fi
           if [ "$INCLUDE_TEMPLATES" = "true" ]; then
             PATTERNS+=(-p "Blazium_v*_export_templates.tpz")
+            PATTERNS+=(-p "Blazium_v*_mono_export_templates.tpz")
           fi
           gh release download "$TAG" \
             --repo blazium-games/blazium \
@@ -240,6 +252,8 @@ jobs:
           ENGINE_DIR: ${{ runner.temp }}/engine_assets
           HUB_DIR: ${{ runner.temp }}/hub_assets
           ENGINE_VERSION: ${{ steps.engine_release.outputs.version }}
+          ENGINE_REFERENCE: ${{ inputs.engine_reference || '' }}
+          GODOT_LINE: ${{ inputs.godot_line || '' }}
           HUB_VERSION: ${{ steps.hub_release.outputs.version }}
           HUB_CHANNEL: ${{ steps.hub_release.outputs.channel }}
         run: |
