@@ -263,6 +263,39 @@ jobs:
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
 
 
+  web-editor-deploy:
+    name: 📊 Deploy Web Editor
+    if: >-
+      always() &&
+      !cancelled() &&
+      (contains(github.event.client_payload.deploy, 'web_editor') || github.event.client_payload.deploy_web_editor == true) &&
+      needs.changelog-deploy.result == 'success' &&
+      needs.update-version.result != 'failure' &&
+      needs.update-version.result != 'cancelled' &&
+      needs.editor-deploy.result != 'failure' &&
+      needs.editor-deploy.result != 'cancelled' &&
+      needs.template-deploy.result != 'failure' &&
+      needs.template-deploy.result != 'cancelled'
+    needs: [changelog-deploy, update-version, editor-deploy, template-deploy]
+    uses: ./.github/workflows/platform_deploy.yml
+    secrets: inherit
+    with:
+      build_sha: ${{ inputs.build_sha }}
+      runner_id: ${{ inputs.runner_id }}
+      new_version: ${{ inputs.new_version }}
+      external_status: ${{ inputs.external_status }}
+      engine_reference: ${{ inputs.engine_reference }}
+      godot_line: ${{ inputs.godot_line }}
+      monoglue-build: ${{ inputs.monoglue-build }}
+      windows-build: ${{ inputs.windows-build }}
+      macos-build: ${{ inputs.macos-build }}
+      linux-build: ${{ inputs.linux-build }}
+      android-build: ${{ inputs.android-build }}
+      web-build: ${{ inputs.web-build }}
+      release_url: ${{ needs.changelog-deploy.outputs.release_url }}
+      deploy_web_editor: true
+
+
   platform-deploy:
     name: 📊 Deploy Editors to Platforms
     if: >-
