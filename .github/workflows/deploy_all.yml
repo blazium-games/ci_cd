@@ -265,7 +265,17 @@ jobs:
 
   platform-deploy:
     name: 📊 Deploy Editors to Platforms
-    if: contains(github.event.client_payload.deploy, 'platforms')
+    if: >-
+      always() &&
+      !cancelled() &&
+      contains(github.event.client_payload.deploy, 'platforms') &&
+      needs.changelog-deploy.result == 'success' &&
+      needs.update-version.result != 'failure' &&
+      needs.update-version.result != 'cancelled' &&
+      needs.editor-deploy.result != 'failure' &&
+      needs.editor-deploy.result != 'cancelled' &&
+      needs.template-deploy.result != 'failure' &&
+      needs.template-deploy.result != 'cancelled'
     needs: [changelog-deploy, update-version, editor-deploy, template-deploy]
     uses: ./.github/workflows/platform_deploy.yml
     secrets: inherit
@@ -287,9 +297,18 @@ jobs:
 
   walledgardens-deploy:
     name: 📊 Deploy Editors to Walled Gardens
-    if: >
+    if: >-
+      always() &&
+      !cancelled() &&
       contains(github.event.client_payload.deploy, 'walledgardens') &&
-      (github.event.client_payload.run_id || contains(github.event.client_payload.build, 'macos'))
+      (github.event.client_payload.run_id || contains(github.event.client_payload.build, 'macos')) &&
+      needs.changelog-deploy.result == 'success' &&
+      needs.update-version.result != 'failure' &&
+      needs.update-version.result != 'cancelled' &&
+      needs.editor-deploy.result != 'failure' &&
+      needs.editor-deploy.result != 'cancelled' &&
+      needs.template-deploy.result != 'failure' &&
+      needs.template-deploy.result != 'cancelled'
     needs: [changelog-deploy, update-version, editor-deploy, template-deploy]
     uses: ./.github/workflows/walledgardens_deploy.yml
     secrets: inherit
