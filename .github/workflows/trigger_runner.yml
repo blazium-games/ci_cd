@@ -37,10 +37,15 @@ on:
         type: string
         default: ''
       deploy:
-        description: 'Deploy (comma-separated list like templates, editors, platforms, walledgardens, blazium_games)'
+        description: 'Deploy (comma-separated list like templates, editors, platforms, web_editor, walledgardens, blazium_games)'
         required: true
         type: string
         default: 'templates,editors'
+      deploy_web_editor:
+        description: 'Deploy Web Editor container (Docker Hub + Cerebro)'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   dispatch-event:
@@ -58,6 +63,9 @@ jobs:
             deploy='[]'
           else
             deploy=$(printf '%s' '${{ inputs.deploy }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
+          fi
+          if [ '${{ inputs.deploy_web_editor }}' = 'true' ]; then
+            deploy=$(printf '%s' "$deploy" | jq -c '(. + ["web_editor"]) | unique')
           fi
           run_id_json='null'
           if [ -n '${{ inputs.run_id }}' ]; then
@@ -84,6 +92,7 @@ jobs:
               \"force\": ${{ inputs.force }},
               \"build\": $build,
               \"deploy\": $deploy,
+              \"deploy_web_editor\": ${{ inputs.deploy_web_editor }},
               \"run_id\": $run_id_json
             }
           }"

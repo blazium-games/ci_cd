@@ -56,6 +56,11 @@ on:
         description: "Release URL to upload files to the Release URL"
         required: true
         type: string
+      deploy_web_editor:
+        description: "Whether to deploy the Web Editor container"
+        required: false
+        default: false
+        type: boolean
 
 # Global Settings
 env:
@@ -162,6 +167,7 @@ jobs:
     if: >
       (needs.do-we-deploy-lol.outputs.proceed == 'true' ||
       needs.do-we-deploy-lol.outputs.proceed == true) &&
+      inputs.deploy_web_editor == true &&
       (github.event.client_payload.run_id || contains(github.event.client_payload.build, 'web'))
     runs-on: ubuntu-latest
     env:
