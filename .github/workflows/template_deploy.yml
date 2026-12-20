@@ -222,6 +222,7 @@ jobs:
         uses: ./.github/actions/cerebro-download-multi-build
         with:
           names: ${{ steps.artifacts.outputs.names }}
+          optional_names: ${{ steps.artifacts.outputs.optional_names }}
           run_id: ${{ inputs.runner_id }}
           cerebro_url: ${{ secrets.CEREBRO_URL }}
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
@@ -256,6 +257,23 @@ jobs:
           filename_new: ${{ steps.artifacts.outputs.windows_new }}
           input_dir: ${{ github.workspace }}/extracted
           output_dir: ${{ github.workspace }}/templates
+
+      - name: Check screensaver and live wallpaper templates
+        if: steps.platforms.outputs.windows == 'true'
+        shell: bash
+        run: |
+          # These come from optional artifacts, so a run that reuses older builds may not have them.
+          # Report exactly what will ship so a missing template is visible, not silent.
+          echo "## Flavored Windows templates" >> $GITHUB_STEP_SUMMARY
+          for f in windows_release_x86_64.screensaver.exe windows_debug_x86_64.screensaver.exe \
+                   windows_release_x86_64.livewallpaper.exe windows_debug_x86_64.livewallpaper.exe; do
+            if [ -f "${GITHUB_WORKSPACE}/templates/$f" ]; then
+              echo "- $f: included" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "::warning::$f is not in this template release; screensaver/live wallpaper exports for it will need a custom template."
+              echo "- $f: missing" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
 
       - name: Copy & Rename Windows Templates (mono)
         if: steps.platforms.outputs.windows == 'true'

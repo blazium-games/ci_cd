@@ -25,6 +25,10 @@ inputs:
     description: Git SHA used to fall back when this run_id has no completed row.
     required: false
     default: ""
+  optional_names:
+    description: Names (one per line) that may be missing. A missing optional artifact is a warning, not a failure.
+    required: false
+    default: ""
   deploy_type:
     description: Channel used for the completed-asset fallback lookup.
     required: false
@@ -58,6 +62,8 @@ runs:
         BUILD_SHA="${{ inputs.build_sha }}"
         DEPLOY_TYPE="${{ inputs.deploy_type }}"
         FAILED_NAMES=()
+        OPTIONAL_NAMES=$(echo "${{ inputs.optional_names }}" | awk NF)
+        is_optional() { [ -n "$OPTIONAL_NAMES" ] && grep -Fxq -- "$1" <<< "$OPTIONAL_NAMES"; }
 
         echo "## Processing Build Names" >> $GITHUB_STEP_SUMMARY
         echo "Names to process:" >> $GITHUB_STEP_SUMMARY
@@ -100,6 +106,11 @@ runs:
           fi
 
           if [[ -z "$FILE_URL" || "$FILE_URL" == "null" ]]; then
+            if is_optional "$NAME"; then
+              echo "::warning::Optional artifact $NAME has no build for this run/version; it will be left out."
+              echo "Warning: optional artifact $NAME not found; skipped." >> $GITHUB_STEP_SUMMARY
+              continue
+            fi
             echo "Error: No file URL for $NAME after run_id and version/SHA lookup." >> $GITHUB_STEP_SUMMARY
             FAILED_NAMES+=("$NAME")
             continue

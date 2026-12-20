@@ -22,6 +22,9 @@ outputs:
   names:
     description: Artifact names to download and uncompress
     value: ${{ steps.build.outputs.names }}
+  optional_names:
+    description: Subset of names that may be missing (artifacts added after older runs). Missing ones warn instead of failing.
+    value: ${{ steps.build.outputs.optional_names }}
   web_names:
     value: ${{ steps.build.outputs.web_names }}
   web_old:
@@ -107,6 +110,7 @@ runs:
         set -euo pipefail
 
         NAMES=()
+        OPTIONAL_NAMES=()
         WEB_NAMES=(); WEB_OLD=(); WEB_NEW=()
         WIN_NAMES=(); WIN_OLD=(); WIN_NEW=()
         WINM_NAMES=(); WINM_OLD=(); WINM_NEW=()
@@ -159,6 +163,14 @@ runs:
           add_name "windows-template-arm64-${SUFFIX}"
           add_name "windows-debug-template-mono-arm64-${SUFFIX}"
           add_name "windows-debug-template-arm64-${SUFFIX}"
+          add_name "windows-template-screensaver-64bit-${SUFFIX}"
+          OPTIONAL_NAMES+=("windows-template-screensaver-64bit-${SUFFIX}")
+          add_name "windows-debug-template-screensaver-64bit-${SUFFIX}"
+          OPTIONAL_NAMES+=("windows-debug-template-screensaver-64bit-${SUFFIX}")
+          add_name "windows-template-livewallpaper-64bit-${SUFFIX}"
+          OPTIONAL_NAMES+=("windows-template-livewallpaper-64bit-${SUFFIX}")
+          add_name "windows-debug-template-livewallpaper-64bit-${SUFFIX}"
+          OPTIONAL_NAMES+=("windows-debug-template-livewallpaper-64bit-${SUFFIX}")
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-template-64bit-${SUFFIX}" "blazium.windows.template_release.x86_64.exe" "windows_release_x86_64.exe"
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-template-64bit-${SUFFIX}" "blazium.windows.template_release.x86_64.console.exe" "windows_release_x86_64_console.exe"
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-debug-template-64bit-${SUFFIX}" "blazium.windows.template_debug.x86_64.exe" "windows_debug_x86_64.exe"
@@ -171,6 +183,10 @@ runs:
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-template-arm64-${SUFFIX}" "blazium.windows.template_release.arm64.console.exe" "windows_release_arm64_console.exe"
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-debug-template-arm64-${SUFFIX}" "blazium.windows.template_debug.arm64.exe" "windows_debug_arm64.exe"
           add3 WIN_NAMES WIN_OLD WIN_NEW "windows-debug-template-arm64-${SUFFIX}" "blazium.windows.template_debug.arm64.console.exe" "windows_debug_arm64_console.exe"
+          add3 WIN_NAMES WIN_OLD WIN_NEW "windows-template-screensaver-64bit-${SUFFIX}" "blazium.windows.template_release.x86_64.screensaver.exe" "windows_release_x86_64.screensaver.exe"
+          add3 WIN_NAMES WIN_OLD WIN_NEW "windows-debug-template-screensaver-64bit-${SUFFIX}" "blazium.windows.template_debug.x86_64.screensaver.exe" "windows_debug_x86_64.screensaver.exe"
+          add3 WIN_NAMES WIN_OLD WIN_NEW "windows-template-livewallpaper-64bit-${SUFFIX}" "blazium.windows.template_release.x86_64.livewallpaper.exe" "windows_release_x86_64.livewallpaper.exe"
+          add3 WIN_NAMES WIN_OLD WIN_NEW "windows-debug-template-livewallpaper-64bit-${SUFFIX}" "blazium.windows.template_debug.x86_64.livewallpaper.exe" "windows_debug_x86_64.livewallpaper.exe"
           add3 WINM_NAMES WINM_OLD WINM_NEW "windows-template-mono-64bit-${SUFFIX}" "blazium.windows.template_release.x86_64.mono.exe" "windows_release_x86_64.exe"
           add3 WINM_NAMES WINM_OLD WINM_NEW "windows-debug-template-mono-64bit-${SUFFIX}" "blazium.windows.template_debug.x86_64.mono.exe" "windows_debug_x86_64.exe"
           add3 WINM_NAMES WINM_OLD WINM_NEW "windows-template-mono-32bit-${SUFFIX}" "blazium.windows.template_release.x86_32.mono.exe" "windows_release_x86_32.exe"
@@ -242,6 +258,7 @@ runs:
         }
 
         write_list names "${NAMES[@]+"${NAMES[@]}"}"
+        write_list optional_names "${OPTIONAL_NAMES[@]+"${OPTIONAL_NAMES[@]}"}"
         write_list web_names "${WEB_NAMES[@]+"${WEB_NAMES[@]}"}"
         write_list web_old "${WEB_OLD[@]+"${WEB_OLD[@]}"}"
         write_list web_new "${WEB_NEW[@]+"${WEB_NEW[@]}"}"

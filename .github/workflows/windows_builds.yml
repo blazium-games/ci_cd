@@ -521,6 +521,54 @@ jobs:
             arch: x64
             mono: false
 
+          # Screensaver (.scr) exports need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Template Screensaver (64bit)
+            cache-name: windows-template-screensaver-64bit
+            target: template_release
+            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+            flavor: screensaver
+
+          # Screensaver (.scr) exports need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Debug Template Screensaver (64bit)
+            cache-name: windows-debug-template-screensaver-64bit
+            target: template_debug
+            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+            flavor: screensaver
+
+          # Live wallpaper exports need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Template Live Wallpaper (64bit)
+            cache-name: windows-template-livewallpaper-64bit
+            target: template_release
+            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+            flavor: livewallpaper
+
+          # Live wallpaper exports need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Debug Template Live Wallpaper (64bit)
+            cache-name: windows-debug-template-livewallpaper-64bit
+            target: template_debug
+            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+            flavor: livewallpaper
+
           - name: Template w/ Mono (32bit)
             cache-name: windows-template-mono-32bit
             target: template_release
@@ -812,6 +860,21 @@ jobs:
         with:
           cache-name: ${{ matrix.cache-name }}
         continue-on-error: true
+
+      - name: Verify flavored template binary
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && matrix.flavor }}
+        shell: bash
+        run: |
+          # template_deploy renames exactly this file to windows_<release|debug>_x86_64.<flavor>.exe.
+          # If the module did not build (wrong flag, missing module on this branch) fail here,
+          # not later as a silently missing template.
+          EXPECTED="bin/blazium.windows.${{ matrix.target }}.x86_64.${{ matrix.flavor }}.exe"
+          if [ ! -f "$EXPECTED" ]; then
+            echo "::error::Expected $EXPECTED was not produced. bin/ contains:"
+            ls -la bin/
+            exit 1
+          fi
+          echo "Built $EXPECTED ($(stat -c %s "$EXPECTED" 2>/dev/null || wc -c < "$EXPECTED") bytes)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
