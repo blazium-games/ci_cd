@@ -30,7 +30,7 @@ A **Mono glue** job runs first and produces the C# bindings and NuGet packages t
 ## How a release flows
 
 ```mermaid
-flowchart LR
+flowchart TB
   T["Trigger Build<br/>(manual)"] -->|repository_dispatch| R["runner.yml"]
   R --> S["Static checks"]
   R --> G["Mono glue"]
@@ -60,7 +60,7 @@ flowchart LR
 
 | What | How |
 |---|---|
-| Windows editors | Signed with **SSL.com** cloud signing as Divine Games, Inc. in Editor deploy, before they're zipped. |
+| Windows editors | Signed with **SSL.com** cloud signing as Divine Games in Editor deploy, before they're zipped. |
 | macOS editor | Signed with a Developer ID certificate, notarized by Apple, and stapled, during the macOS build. |
 | Mac App Store build | Re-signed with the distribution identity and packaged with `productbuild`. |
 | Android | Release APKs are signed with the Blazium keystore. |
