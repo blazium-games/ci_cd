@@ -4,10 +4,10 @@ on:
     types: [trigger_build]
 env:
   BASE_NAME: Blazium_v
-  GODOT_BASE_BRANCH: blazium-dev
+  GODOT_BASE_BRANCH: blazium_4.8
 
 concurrency:
-  group: ci-${{ github.actor }}-${{ github.event.client_payload.branch || 'blazium-dev' }}-${{ github.event.client_payload.type || 'nightly' }}-runner
+  group: ci-${{ github.actor }}-${{ github.event.client_payload.branch || 'blazium_4.8' }}-${{ github.event.client_payload.type || 'nightly' }}-runner
   cancel-in-progress: true
 
 jobs:

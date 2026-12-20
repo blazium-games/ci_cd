@@ -56,7 +56,7 @@ on:
         description: "Engine line reference (e.g. blazium-dev or blazium_4.8)"
         required: false
         type: string
-        default: blazium-dev
+        default: blazium_4.8
       godot_line:
         description: "Godot line (e.g. 4.3 or 4.8)"
         required: false

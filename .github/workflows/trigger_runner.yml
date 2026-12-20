@@ -15,7 +15,7 @@ on:
       branch:
         description: 'Branch to build from'
         required: true
-        default: 'blazium-dev'
+        default: 'blazium_4.8'
       build_type:
         description: 'Build type (comma-separated list like templates, editors)'
         required: true
