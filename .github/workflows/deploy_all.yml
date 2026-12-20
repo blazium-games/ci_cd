@@ -71,7 +71,7 @@ on:
 
 env:
   BASE_NAME: Blazium_v
-  GODOT_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium-dev' }}
+  GODOT_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
 
 concurrency:
   group: ci-${{ github.actor }}-${{ inputs.engine_reference }}-${{ inputs.external_status }}-deploy-all

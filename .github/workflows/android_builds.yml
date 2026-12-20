@@ -43,8 +43,8 @@ on:
 # Global Settings
 env:
   # Used for the cache key. Add version suffix to force clean build.
-  GODOT_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium-dev' }}
-  BLAZIUM_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium-dev' }}
+  GODOT_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
+  BLAZIUM_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
   EDITOR_BUILD_ID: ${{ inputs.build_sha }}
   SCONSFLAGS: verbose=yes warnings=no progress=no swappy=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
   BUILD_TYPE: ${{ inputs.external_status }}
