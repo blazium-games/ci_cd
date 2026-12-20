@@ -521,6 +521,50 @@ jobs:
             arch: x64
             mono: false
 
+          # Screensaver exports (.scr / live wallpaper) need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Template Screensaver (64bit)
+            cache-name: windows-template-screensaver-64bit
+            target: template_release
+            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+
+          # Screensaver exports (.scr / live wallpaper) need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Debug Template Screensaver (64bit)
+            cache-name: windows-debug-template-screensaver-64bit
+            target: template_debug
+            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+
+          # Live Wallpaper exports (.scr / live wallpaper) need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Template Live Wallpaper (64bit)
+            cache-name: windows-template-livewallpaper-64bit
+            target: template_release
+            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+
+          # Live Wallpaper exports (.scr / live wallpaper) need their own flavored template.
+          # Built here with the same MSVC flags as the plain template, so users stop
+          # hand-building one (hand-built dev/debug builds trip ClamAV's generic
+          # Win.Malware.Razy-9779236-0 signature and get rejected by Blazium Games).
+          - name: Debug Template Live Wallpaper (64bit)
+            cache-name: windows-debug-template-livewallpaper-64bit
+            target: template_debug
+            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            arch: x64
+            mono: false
+
           - name: Template w/ Mono (32bit)
             cache-name: windows-template-mono-32bit
             target: template_release
