@@ -21,18 +21,23 @@ runs:
     - name: Send Cerebro Deploy Command
       shell: bash
       run: |
-        RESPONSE=$(curl -X POST "${{ inputs.cerebro_url }}/api/v1/deploy/${{ inputs.name }}" \
+        set -uo pipefail
+        BODY_FILE=$(mktemp)
+        HTTP_CODE=$(curl -sS -o "$BODY_FILE" -w '%{http_code}' -X POST "${{ inputs.cerebro_url }}/api/v1/deploy/${{ inputs.name }}" \
           -H "Content-Type: application/json" \
           -H "BLAZIUM_AUTH: ${{ inputs.cerebro_auth }}" \
-          -d '{
-                "type": "${{ inputs.type }}"
-              }')
+          -d "$(jq -n --arg type '${{ inputs.type }}' '{type: $type}')") || HTTP_CODE="curl-error"
+        RESPONSE=$(cat "$BODY_FILE"); rm -f "$BODY_FILE"
 
-        echo "## Deploy (Triggered)" >> $GITHUB_STEP_SUMMARY
-        # Parse the response and check for success: true
-        if [[ $(echo "$RESPONSE" | jq -r '.success') != "true" ]]; then
-          echo "Error: Deployment failed, 'success' is not true in the response." >> $GITHUB_STEP_SUMMARY
+        echo "## Deploy ${{ inputs.name }} (${{ inputs.type }})" >> $GITHUB_STEP_SUMMARY
+        if [[ "$(echo "$RESPONSE" | jq -r '.success // false' 2>/dev/null)" != "true" ]]; then
+          ERR=$(echo "$RESPONSE" | jq -r '.error // empty' 2>/dev/null)
+          [ -z "$ERR" ] && ERR=$(echo "$RESPONSE" | head -c 300)
+          echo "::error::Cerebro deploy '${{ inputs.name }}' (type ${{ inputs.type }}) failed: HTTP ${HTTP_CODE}: ${ERR}"
+          echo "Deployment failed: HTTP ${HTTP_CODE}: ${ERR}" >> $GITHUB_STEP_SUMMARY
+          if [ "$ERR" = "deployment not found" ]; then
+            echo "::error::Cerebro has no DODeployments row with key='${{ inputs.name }}' and type='${{ inputs.type }}'. Add one that points at the DigitalOcean app to redeploy."
+          fi
           exit 1
-        else
-          echo "Deployment succeeded." >> $GITHUB_STEP_SUMMARY
         fi
+        echo "Deployment succeeded." >> $GITHUB_STEP_SUMMARY

@@ -147,7 +147,7 @@ jobs:
         run: |
           node ./cicd/scripts/changelog2html.js $(pwd)/changelog.json
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
           secret_key: ${{ secrets.DO_SECRET_KEY }}
@@ -156,7 +156,7 @@ jobs:
           source: cicd/scripts/changelog.html
           out_dir: ${{ inputs.external_status }}/${{ inputs.new_version }}
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
           secret_key: ${{ secrets.DO_SECRET_KEY }}

@@ -398,7 +398,7 @@ jobs:
           name: macos-sdks-packaged
           path: ${{ env.BASE_FOLDER }}
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         name: Deploy to DigitalOcean
         if: ${{ inputs.do_deploy }}
         id: spaces

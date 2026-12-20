@@ -193,7 +193,14 @@ jobs:
           security import $CERTIFICATE_PATH -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
           security list-keychain -d user -s $KEYCHAIN_PATH
 
-          SIGNING_IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' 'NR==1 {print $2}')
+          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")
+          SIGNING_IDENTITY=$(echo "$IDENTITIES" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+          if [ -z "$SIGNING_IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity in BUILD_CERTIFICATE_BASE64. Notarization needs one. Found:"
+            echo "$IDENTITIES"
+            exit 1
+          fi
+          echo "Signing with: $SIGNING_IDENTITY"
           echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> $GITHUB_ENV
   
       - name: Install binutils
@@ -407,7 +414,7 @@ jobs:
         run: |
           tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz ./Blazium_macos.universal.zip
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
@@ -450,7 +457,7 @@ jobs:
         run: |
           echo ${{ inputs.build_sha }} >> build.sha
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
           secret_key: ${{ secrets.DO_SECRET_KEY }}
@@ -712,7 +719,7 @@ jobs:
 
           tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz ./${{ matrix.cache-name }}-${{ inputs.external_status }}.zip
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
@@ -754,7 +761,7 @@ jobs:
         run: |
           echo ${{ inputs.build_sha }} >> build.sha
 
-      - uses: BetaHuhn/do-spaces-action@v2
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         with:
           access_key: ${{ secrets.DO_ACCESS_KEY }}
           secret_key: ${{ secrets.DO_SECRET_KEY }}
