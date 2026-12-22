@@ -135,9 +135,9 @@ upload_staged_dir() {
   if [[ -n "$external_id" ]]; then
     # No events are written. A fallback match would hide a broken upload.
     local response status
-    response=$(curl -sS --fail-with-body --max-time 30 -w '\n%{http_code}' \
+    response=$(curl -fsS --max-time 30 -w '\n%{http_code}' \
       -H "X-App-Id: 5372c6e5-68ec-4251-938b-16b21258f34c" -H "X-Build-Id: $external_id" \
-      --json "$(jq -cn --arg os "$os_name" --arg arch "$arch" --arg channel "$channel" \
+      -H "Content-Type: application/json" --data-binary "$(jq -cn --arg os "$os_name" --arg arch "$arch" --arg channel "$channel" \
         '{events:[], os:$os, arch:$arch, channel:$channel}')" \
       https://api.blazium.online/api/v1/public/events)
     status="${response##*$'\n'}"
