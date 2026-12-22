@@ -2,8 +2,10 @@
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def binary(root, platform):
@@ -13,6 +15,30 @@ def binary(root, platform):
     if len(candidates) != 1:
         raise RuntimeError(f"Expected exactly one {platform} release binary, found {candidates}")
     return candidates[0]
+
+
+def smoke_native(path):
+    # Release builds refuse --path and --script. Put an ordinary game beside
+    # the template, exactly where a packaged player looks for its project.
+    fixture = Path(__file__).resolve().parent / "template_smoke"
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        game = Path(directory)
+        executable = game / path.name
+        os.link(path, executable)
+        for filename in ("project.godot", "main.tscn", "check.gd"):
+            shutil.copyfile(fixture / filename, game / filename)
+        for directory_name in (".blazium", ".godot"):
+            cache = game / directory_name
+            cache.mkdir()
+            (cache / "global_script_class_cache.cfg").write_text("list=[]")
+        proof = game / "startup.txt"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("BLAZIUM_")}
+        for name in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"):
+            env[name] = str(game)
+        env["BLAZIUM_TEMPLATE_PROOF"] = str(proof)
+        subprocess.run([str(executable), "--headless"], check=True, cwd=game, env=env, timeout=40)
+        if not proof.is_file() or proof.read_text() != "passed":
+            raise RuntimeError("The game did not finish the reporting checks")
 
 
 def compare(platform, root):
@@ -40,9 +66,7 @@ def compare(platform, root):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             summary.write(result)
     if platform != "web":
-        fixture = Path(__file__).resolve().parent / "template_smoke"
-        subprocess.run([str(path), "--headless", "--path", str(fixture), "--script", "res://check.gd"],
-                       check=True, timeout=40)
+        smoke_native(path)
 
 
 if __name__ == "__main__":

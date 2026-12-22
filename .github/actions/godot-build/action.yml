@@ -60,7 +60,19 @@ runs:
           fi
         fi
 
-        echo "Building with flags:" platform=${{ inputs.platform }} target=${{ inputs.target }} tests=${{ inputs.tests }} ${{ env.SCONSFLAGS }} $EDITOR_IDENTITY "cache_path=${{ inputs.scons-cache }}" cache_limit=${{ inputs.scons-cache-limit }}
+        # Make the modules available without baking editor identity,
+        # endpoints or runtime consent into a game. Breakpad is desktop only.
+        TEMPLATE_MODULES=""
+        case "${{ inputs.target }}" in
+          template_debug|template_release)
+            case "${{ inputs.platform }}" in
+              windows|linuxbsd) TEMPLATE_MODULES="crash_reporter=yes analytics=yes" ;;
+              web) TEMPLATE_MODULES="analytics=yes" ;;
+            esac
+            ;;
+        esac
 
-        scons platform=${{ inputs.platform }} target=${{ inputs.target }} tests=${{ inputs.tests }} ${{ env.SCONSFLAGS }} $EDITOR_IDENTITY "cache_path=${{ inputs.scons-cache }}" cache_limit=${{ inputs.scons-cache-limit }}
+        echo "Building with flags:" platform=${{ inputs.platform }} target=${{ inputs.target }} tests=${{ inputs.tests }} ${{ env.SCONSFLAGS }} $EDITOR_IDENTITY $TEMPLATE_MODULES "cache_path=${{ inputs.scons-cache }}" cache_limit=${{ inputs.scons-cache-limit }}
+
+        scons platform=${{ inputs.platform }} target=${{ inputs.target }} tests=${{ inputs.tests }} ${{ env.SCONSFLAGS }} $EDITOR_IDENTITY $TEMPLATE_MODULES "cache_path=${{ inputs.scons-cache }}" cache_limit=${{ inputs.scons-cache-limit }}
         ls -l bin/

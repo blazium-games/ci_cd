@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/telemetry_template_check.yml"
+      - ".github/actions/godot-build/action.yml"
       - "tools/telemetry_template_check.py"
       - "tools/template_smoke/**"
       - ".github/workflows/windows_builds.yml"
