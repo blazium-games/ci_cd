@@ -51,7 +51,12 @@ runs:
         if [ "${{ inputs.target }}" = "editor" ]; then
           EDITOR_IDENTITY="editor_crash_reporter=yes editor_analytics=yes editor_app_id=5372c6e5-68ec-4251-938b-16b21258f34c editor_crash_reporter_endpoint=https://api.blazium.online/api/v1/public/crashes editor_analytics_endpoint=https://api.blazium.online/api/v1/public/events"
           if [ -n "${EDITOR_BUILD_ID:-}" ]; then
-            EDITOR_IDENTITY="$EDITOR_IDENTITY editor_build_id=${EDITOR_BUILD_ID}"
+            # Mono and standard packages share a commit and target, but are different builds.
+            stamp="$EDITOR_BUILD_ID"
+            case " $SCONSFLAGS " in
+              *" module_mono_enabled=yes "*) stamp="$stamp.mono" ;;
+            esac
+            EDITOR_IDENTITY="$EDITOR_IDENTITY editor_build_id=$stamp"
           fi
         fi
 
