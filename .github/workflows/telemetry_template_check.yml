@@ -44,10 +44,14 @@ jobs:
           path: engine
           submodules: recursive
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: python -m pip install scons==4.9.1
+      - run: python -m pip install scons==4.9.1 zstandard
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - if: matrix.platform == 'web'
         uses: emscripten-core/setup-emsdk@v16
         with:

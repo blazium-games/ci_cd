@@ -25,7 +25,7 @@ def compare(platform, root):
     else:
         args += ["arch=x86_64"]
     if platform == "windows":
-        args += ["use_mingw=no", "d3d12=no", "angle=no"]
+        args += ["use_mingw=no", "d3d12=no", "angle=no", "accesskit=no"]
     sizes = []
     for option in ["no", "yes"]:
         subprocess.run(args + [f"crash_reporter={option}", f"analytics={option}"], check=True, cwd=root)
