@@ -61,5 +61,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwayland-bin libxkbcommon-dev libasound2-dev libpulse-dev libx11-dev libxcursor-dev libxinerama-dev libxi-dev libxrandr-dev libgl1-mesa-dev libudev-dev libdbus-1-dev libspeechd-dev p7zip-full
+      - name: Install NASM
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nasm = Get-Command nasm -ErrorAction SilentlyContinue
+          if (-not $nasm) {
+            choco install nasm -y --no-progress
+            $env:PATH = "$(Join-Path $env:ProgramData 'chocolatey\bin');$env:PATH"
+            foreach ($dir in @('C:\Program Files\NASM', 'C:\Program Files (x86)\NASM')) {
+              if (Test-Path (Join-Path $dir 'nasm.exe')) { $env:PATH = "$dir;$env:PATH" }
+            }
+            $nasm = Get-Command nasm -ErrorAction Stop
+          }
+          Write-Host "Using $($nasm.Source)"
+          & $nasm.Source -v
+          Split-Path $nasm.Source | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Measure matched release templates and smoke test native exports
         run: python tools/telemetry_template_check.py ${{ matrix.platform }} engine
