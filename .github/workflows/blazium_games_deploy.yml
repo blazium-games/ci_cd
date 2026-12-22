@@ -44,6 +44,10 @@ on:
         default: false
   workflow_call:
     inputs:
+      build_sha:
+        description: "Commit stamped into the editor by godot-build"
+        type: string
+        required: false
       new_version:
         description: "Blazium Engine version to deploy (e.g. 0.9.36)"
         required: true
@@ -143,6 +147,8 @@ jobs:
 
       - name: Resolve Blazium Engine release tag
         id: engine_release
+        env:
+          EDITOR_BUILD_ID: ${{ inputs.build_sha }}
         if: env.INCLUDE_EDITORS == 'true' || env.INCLUDE_TEMPLATES == 'true'
         run: |
           set -euo pipefail
@@ -178,6 +184,14 @@ jobs:
             VER="${VER%-${DEPLOY_CHANNEL}}"
           fi
 
+          if [[ "$INCLUDE_EDITORS" == true ]]; then
+            # Manual uploads use the published release tag.
+            if [[ -z "$EDITOR_BUILD_ID" ]]; then
+              EDITOR_BUILD_ID=$(gh api "repos/blazium-games/blazium/commits/$TAG" --jq .sha)
+            fi
+            [[ "$EDITOR_BUILD_ID" =~ ^[[:xdigit:]]{7,40}$ ]] || { echo "::error::Missing editor commit"; exit 1; }
+            echo "EDITOR_BUILD_ID=$EDITOR_BUILD_ID" >> "$GITHUB_ENV"
+          fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "Resolved Blazium Engine release: tag=${TAG}, version=${VER}"

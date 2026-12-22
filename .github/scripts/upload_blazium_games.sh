@@ -114,14 +114,40 @@ upload_staged_dir() {
   fi
 
   echo "Registering build for ${label}..."
-  local build_json
-  build_json=$("$CHAUFFEUR_BIN" build --asset "${meta_dir}/build.yml" --json)
+  local build_json external_id=""
+  local -a args=(build --asset "${meta_dir}/build.yml" --json)
+  # Only packages that stamp the editor identity. Templates and Hub are
+  # separate products. Android headset packages reuse the standard binary.
+  case "$app_id" in
+    ""|web-editor) external_id="${EDITOR_BUILD_ID:?missing editor commit}" ;;
+    editor-mono) external_id="${EDITOR_BUILD_ID:?missing editor commit}.mono" ;;
+  esac
+  if [[ -n "$external_id" ]]; then args+=(--external-id "$external_id"); fi
+  build_json=$("$CHAUFFEUR_BIN" "${args[@]}")
   local build_id
   build_id=$(printf '%s' "$build_json" | jq -r '.builds[0].build_id // empty')
   if [ -z "$build_id" ]; then
     echo "Error: chauffeur build did not return a build_id for ${label}" >&2
     printf '%s\n' "$build_json" >&2
     exit 1
+  fi
+
+  if [[ -n "$external_id" ]]; then
+    # No events are written. A fallback match would hide a broken upload.
+    local response status
+    response=$(curl -sS --fail-with-body --max-time 30 -w '\n%{http_code}' \
+      -H "X-App-Id: 5372c6e5-68ec-4251-938b-16b21258f34c" -H "X-Build-Id: $external_id" \
+      --json "$(jq -cn --arg os "$os_name" --arg arch "$arch" --arg channel "$channel" \
+        '{events:[], os:$os, arch:$arch, channel:$channel}')" \
+      https://api.blazium.online/api/v1/public/events)
+    status="${response##*$'\n'}"
+    if [[ "$status" != 202 ]] || ! jq -e --arg expected "$build_id" \
+      '.ok == true and .count == 0 and .unregistered == false and .build_id == $expected' \
+      <<<"${response%$'\n'*}" >/dev/null; then
+      echo "::error::Build identity check failed for $os_name/$arch on $channel (HTTP $status)" >&2
+      exit 1
+    fi
+    echo "Verified telemetry build $build_id for $os_name/$arch on $channel"
   fi
 
   echo "Uploading files for ${label} (build_id=${build_id})..."

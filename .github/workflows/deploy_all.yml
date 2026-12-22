@@ -376,6 +376,7 @@ jobs:
     uses: ./.github/workflows/blazium_games_deploy.yml
     secrets: inherit
     with:
+      build_sha: ${{ inputs.build_sha }}
       new_version: ${{ inputs.new_version }}
       external_status: ${{ inputs.external_status }}
       engine_reference: ${{ inputs.engine_reference }}
