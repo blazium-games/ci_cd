@@ -27,7 +27,10 @@ def compile_fixture(root):
             symbols.execute("objcopy", "--only-keep-debug", image, str(image) + ".debugsymbols")
             symbols.execute("strip", "--strip-debug", "--strip-unneeded", image)
         else:
-            symbols.execute("clang", "-g", "-O0", source, "-o", image)
+            # Keep the object until dsymutil has read the linker debug map.
+            obj = root / "symbol_fixture.o"
+            symbols.execute("clang", "-c", "-g", "-O0", source, "-o", obj)
+            symbols.execute("clang", "-g", obj, "-o", image)
             symbols.execute("dsymutil", image, "-o", str(image) + ".dSYM")
             symbols.execute("strip", "-ur", image)
     return image
