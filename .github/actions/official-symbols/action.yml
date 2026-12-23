@@ -1,0 +1,32 @@
+name: Stage private native release symbols
+description: Validate debug companions against native images and export only encrypted Breakpad files.
+inputs:
+  binary:
+    description: Native binary or engine output directory
+    required: true
+  recipient:
+    description: Public RSA recipient certificate
+    required: true
+  name:
+    description: Unique encrypted artifact name for this target
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Convert, verify and seal native symbols
+      shell: bash
+      env:
+        SYMBOL_RECIPIENT_CERT: ${{ inputs.recipient }}
+        SYMBOL_BINARY: ${{ inputs.binary }}
+        SYMBOL_ACTION: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        python3 "$SYMBOL_ACTION/official_symbols.py" stage --binary "$SYMBOL_BINARY" --bundles "$RUNNER_TEMP/release-symbols"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/release-symbols/*.cms
+        if-no-files-found: error
+        retention-days: 14
+        overwrite: true
+        compression-level: 0

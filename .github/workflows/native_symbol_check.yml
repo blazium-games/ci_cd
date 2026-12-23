@@ -1,0 +1,23 @@
+name: Verify private native symbols
+on:
+  pull_request:
+    paths:
+      - .github/actions/official-symbols/**
+      - .github/workflows/native_symbol_check.yml
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-latest, ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Verify source lines, matching IDs, sealing and reporting with isolated native fixtures
+        run: python3 -B .github/actions/official-symbols/test_release.py

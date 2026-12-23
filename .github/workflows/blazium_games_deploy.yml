@@ -3,6 +3,10 @@ name: Deploy to blazium.games
 on:
   workflow_dispatch:
     inputs:
+      symbol_run_id:
+        description: "Engine build workflow run containing the matching encrypted native symbols"
+        type: string
+        required: false
       engine_version:
         description: "Blazium Engine version (e.g. 0.9.36). Leave empty to use the latest release for deploy_channel."
         required: false
@@ -94,6 +98,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-blazium-games-deploy-${{ inputs.external_status || inputs.deploy_channel || 'release' }}
@@ -117,6 +122,15 @@ jobs:
     steps:
       - name: Checkout ci_cd repository
         uses: actions/checkout@v4
+
+      - name: Fetch matching sealed symbols before registering desktop releases
+        if: env.DRY_RUN != 'true' && (env.INCLUDE_EDITORS == 'true' || env.INCLUDE_TEMPLATES == 'true')
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-symbols-*
+          path: ${{ runner.temp }}/release-symbols
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.symbol_run_id || github.run_id }}
 
       - name: Install chauffeur CLI
         run: |
@@ -263,6 +277,8 @@ jobs:
 
       - name: Upload releases to blazium.games (draft listing preserved)
         env:
+          SYMBOL_UNWRAP_KEY: ${{ secrets.SYMBOL_UNWRAP_KEY }}
+          NATIVE_SYMBOL_BUNDLES: ${{ runner.temp }}/release-symbols
           ENGINE_DIR: ${{ runner.temp }}/engine_assets
           HUB_DIR: ${{ runner.temp }}/hub_assets
           ENGINE_VERSION: ${{ steps.engine_release.outputs.version }}

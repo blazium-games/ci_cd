@@ -377,7 +377,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ matrix.sconsflags }} ${{ env.SCONSFLAGS }} ${{ github.event.client_payload.production && '' || env.DEBUG_SCONSFLAGS }} "mesa_libs=${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
+          sconsflags: ${{ matrix.sconsflags }} ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} ${{ matrix.arm && 'ccflags=-gcodeview linkflags=-Wl,--pdb=\${TARGET}.pdb' || '' }} "mesa_libs=${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           platform: windows
           target: ${{ matrix.target }}
           build-name: blazium
@@ -389,12 +389,13 @@ jobs:
         run: |
           python ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=windows
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       #- name: Clone sslcom-code-signer
       #  uses: actions/checkout@v4
@@ -848,18 +849,19 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ matrix.sconsflags }} ${{ env.SCONSFLAGS }} ${{ github.event.client_payload.production && '' || env.DEBUG_SCONSFLAGS }} "mesa_libs=${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
+          sconsflags: ${{ matrix.sconsflags }} ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} ${{ matrix.arm && 'ccflags=-gcodeview linkflags=-Wl,--pdb=\${TARGET}.pdb' || '' }} "mesa_libs=${{ steps.normalize.outputs.normalized_workspace }}/deps/mesa"
           platform: windows
           target: ${{ matrix.target }}
           build-name: blazium
           scons-cache: "${{ github.workspace }}/.scons_cache/"
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       - name: Verify flavored template binary
         if: ${{ steps.reuse.outputs.should_compile != 'false' && matrix.flavor }}

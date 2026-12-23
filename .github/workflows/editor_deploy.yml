@@ -419,6 +419,22 @@ jobs:
           [ "$COUNT" -gt 0 ] || { echo "::error::No Windows executables found to verify"; exit 1; }
           [ "$BAD" -eq 0 ]
 
+      - name: Fetch sealed symbols for desktop release checks
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-symbols-*
+          path: ${{ runner.temp }}/release-symbols
+
+      - name: Refuse to publish a native binary missing its verified symbols
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        shell: bash
+        env:
+          SYMBOL_UNWRAP_KEY: ${{ secrets.SYMBOL_UNWRAP_KEY }}
+        run: |
+          set -euo pipefail
+          python3 .github/actions/official-symbols/official_symbols.py check --binary extracted --bundles "$RUNNER_TEMP/release-symbols"
+
       - name: Rename Folders then Zip/Move Folders
         uses: ./.github/actions/multi-folder-zip
         with:

@@ -368,7 +368,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }} linkflags=-Wl,--build-id=sha1
           platform: linuxbsd
           target: ${{ matrix.config.target }}
 
@@ -378,12 +378,13 @@ jobs:
           ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=linuxbsd
 
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.config.cache-name }}
-        continue-on-error: true
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.config.cache-name }}
 
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -765,16 +766,17 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }} linkflags=-Wl,--build-id=sha1
           platform: linuxbsd
           target: ${{ matrix.config.target }}
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.config.cache-name }}
-        continue-on-error: true
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.config.cache-name }}
 
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}

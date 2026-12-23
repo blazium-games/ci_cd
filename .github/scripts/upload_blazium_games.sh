@@ -136,6 +136,14 @@ upload_staged_dir() {
     exit 1
   fi
 
+  # The private symbol association always uses the existing registered build UID.
+  # A standalone template archive can contain multiple OSes and architectures.
+  case "${app_id}:${os_name}" in
+    :windows|:linux|:macos|editor-mono:windows|editor-mono:linux|editor-mono:macos|export-templates:any|export-templates-mono:any)
+      BLAZIUM_GAMES_BUILD_ID="$build_id" python3 .github/actions/official-symbols/official_symbols.py publish \
+        --binary "$staging_dir" --bundles "${NATIVE_SYMBOL_BUNDLES:?missing native symbol bundles}"
+      ;;
+  esac
   if [[ -n "$external_id" ]]; then
     # No events are written. A fallback match would hide a broken upload.
     local response status
@@ -161,6 +169,10 @@ upload_staged_dir() {
   file_uid=$(printf '%s' "$files_json" | jq -r '.builds[0].file_uid // empty')
   checksum=$(printf '%s' "$files_json" | jq -r '.builds[0].checksum // empty')
 
+  if [[ -z "$file_uid" || ! "$checksum" =~ ^[[:xdigit:]]{64}$ ]]; then
+    echo "::error::Missing file receipt for $os_name/$arch" >&2
+    exit 1
+  fi
   rm -f "${staging_dir}/addfiles.yml"
 
   echo "- **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`): build \`${build_id}\`, file \`${file_uid}\`, sha256 \`${checksum}\`" >> "$SUMMARY_FILE"
