@@ -168,6 +168,7 @@ jobs:
           echo "Deploy gate refused to proceed." >> $GITHUB_STEP_SUMMARY
           exit 1
   deploy-templates:
+    environment: production
     needs: do-we-deploy-lol
     if: >
       needs.do-we-deploy-lol.outputs.proceed == 'true' ||

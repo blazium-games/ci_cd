@@ -54,7 +54,7 @@ flowchart TB
    - **[Template deploy](.github/workflows/template_deploy.yml):** renames each template to the file name the editor expects, builds the `.tpz` bundles plus per-file downloads, and writes `checksum.txt`, `template_files.json` and `details.json` (the mirror list the editor's template manager reads).
    - **[Platform deploy](.github/workflows/platform_deploy.yml):** the web editor as a Docker image.
    - **[Walled gardens](.github/workflows/walledgardens_deploy.yml):** the macOS editor as a signed installer for the Mac App Store.
-   - **[Blazium Games](.github/workflows/blazium_games_deploy.yml):** uploads the release's editors, templates and Hub to the engine's own store page.
+   - **[Blazium Games](.github/workflows/blazium_games_deploy.yml):** uploads the release's editors and templates to the engine's store page. [Hub publication and recovery](https://github.com/blazium-games/blazium-hub/actions/workflows/publish-store.yml) run in the Hub repository, where the signed runtime and sealed symbols can be verified together.
 
 ## Trust: signing, notarization, checksums
 

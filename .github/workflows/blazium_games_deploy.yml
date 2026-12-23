@@ -31,16 +31,6 @@ on:
         required: false
         type: boolean
         default: true
-      include_hub:
-        description: "Upload Blazium Hub installers from blazium-games/blazium-hub releases"
-        required: false
-        type: boolean
-        default: true
-      hub_version:
-        description: "Blazium Hub version or tag (e.g. 0.1.27). Leave empty for the latest release."
-        required: false
-        type: string
-        default: ""
       dry_run:
         description: "Download, stage, and validate chauffeur specs without uploading"
         required: false
@@ -80,16 +70,6 @@ on:
         required: false
         type: boolean
         default: true
-      include_hub:
-        description: "Upload Blazium Hub installers from blazium-games/blazium-hub releases"
-        required: false
-        type: boolean
-        default: true
-      hub_version:
-        description: "Optional Blazium Hub version or tag. Empty uses latest release."
-        required: false
-        type: string
-        default: ""
       dry_run:
         description: "Validate chauffeur specs locally without uploading"
         required: false
@@ -106,6 +86,7 @@ concurrency:
 
 jobs:
   deploy-blazium-games:
+    environment: production
     name: Deploy to blazium.games (engine/blazium-engine)
     runs-on: ubuntu-latest
     env:
@@ -114,10 +95,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       DEPLOY_CHANNEL: ${{ inputs.external_status || inputs.deploy_channel || 'release' }}
       REQUESTED_ENGINE_VERSION: ${{ inputs.new_version || inputs.engine_version || '' }}
-      REQUESTED_HUB_VERSION: ${{ inputs.hub_version || '' }}
       INCLUDE_EDITORS: ${{ inputs.include_editors }}
       INCLUDE_TEMPLATES: ${{ inputs.include_templates }}
-      INCLUDE_HUB: ${{ inputs.include_hub }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - name: Checkout ci_cd repository
@@ -230,62 +209,14 @@ jobs:
             "${PATTERNS[@]}"
           ls -lh "${RUNNER_TEMP}/engine_assets"
 
-      - name: Resolve Blazium Hub release tag
-        id: hub_release
-        if: env.INCLUDE_HUB == 'true'
-        run: |
-          set -euo pipefail
-          if [ -n "$REQUESTED_HUB_VERSION" ]; then
-            VER="${REQUESTED_HUB_VERSION#v}"
-            TAG="v${VER}"
-            PRERELEASE=$(gh api "repos/blazium-games/blazium-hub/releases/tags/${TAG}" --jq '.prerelease')
-          else
-            RELEASE_JSON=$(gh api "repos/blazium-games/blazium-hub/releases/latest")
-            TAG=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
-            PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
-            if [ -z "$TAG" ]; then
-              echo "::error::Could not resolve latest release from blazium-games/blazium-hub."
-              exit 1
-            fi
-            VER="${TAG#v}"
-          fi
-
-          HUB_CHANNEL="stable"
-          if [ "$PRERELEASE" = "true" ]; then
-            HUB_CHANNEL="beta"
-          fi
-
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          echo "channel=${HUB_CHANNEL}" >> "$GITHUB_OUTPUT"
-          echo "Resolved Blazium Hub release: tag=${TAG}, version=${VER}, channel=${HUB_CHANNEL}"
-
-      - name: Download Blazium Hub installer assets
-        if: env.INCLUDE_HUB == 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/hub_assets"
-          TAG="${{ steps.hub_release.outputs.tag }}"
-          gh release download "$TAG" \
-            --repo blazium-games/blazium-hub \
-            --dir "${RUNNER_TEMP}/hub_assets" \
-            -p "BlaziumHub-Setup-*-x86_64.exe" \
-            -p "BlaziumHub-Setup-*-x86_32.exe" \
-            -p "blazium-hub_*_amd64.deb*" \
-            -p "blazium-hub_*_i386.deb*"
-          ls -lh "${RUNNER_TEMP}/hub_assets"
-
       - name: Upload releases to blazium.games (draft listing preserved)
         env:
           SYMBOL_UNWRAP_KEY: ${{ secrets.SYMBOL_UNWRAP_KEY }}
           NATIVE_SYMBOL_BUNDLES: ${{ runner.temp }}/release-symbols
           ENGINE_DIR: ${{ runner.temp }}/engine_assets
-          HUB_DIR: ${{ runner.temp }}/hub_assets
           ENGINE_VERSION: ${{ steps.engine_release.outputs.version }}
           ENGINE_REFERENCE: ${{ inputs.engine_reference || '' }}
           GODOT_LINE: ${{ inputs.godot_line || '' }}
-          HUB_VERSION: ${{ steps.hub_release.outputs.version }}
-          HUB_CHANNEL: ${{ steps.hub_release.outputs.channel }}
         run: |
           set -euo pipefail
           bash ./.github/scripts/upload_blazium_games.sh

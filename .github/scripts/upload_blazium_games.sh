@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Stage and upload Blazium Engine editors, export templates, and Blazium Hub
-# installers to the blazium.games storefront (engine/blazium-engine) via
+# Stage and upload Blazium Engine editors and export templates
+# to the blazium.games storefront (engine/blazium-engine) via
 # chauffeur. Never prints secrets and never changes listing visibility.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CHAUFFEUR_BIN="${CHAUFFEUR_BIN:-chauffeur}"
 ENGINE_DIR="${ENGINE_DIR:-}"
-HUB_DIR="${HUB_DIR:-}"
 ENGINE_VERSION="${ENGINE_VERSION:-}"
 ENGINE_REFERENCE="${ENGINE_REFERENCE:-}"
 GODOT_LINE="${GODOT_LINE:-}"
 DEPLOY_CHANNEL="${DEPLOY_CHANNEL:-release}"
-HUB_VERSION="${HUB_VERSION:-}"
-HUB_CHANNEL="${HUB_CHANNEL:-stable}"
 INCLUDE_EDITORS="${INCLUDE_EDITORS:-true}"
 INCLUDE_TEMPLATES="${INCLUDE_TEMPLATES:-true}"
-INCLUDE_HUB="${INCLUDE_HUB:-true}"
+if [[ "${INCLUDE_HUB:-false}" == true ]]; then
+  echo "Use blazium-hub/.github/workflows/publish-store.yml with the original signed runtime and symbols." >&2
+  exit 1
+fi
 DRY_RUN="${DRY_RUN:-false}"
 BUILD_TYPE="${BUILD_TYPE:-application}"
 SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -132,7 +132,6 @@ upload_staged_dir() {
   build_id=$(printf '%s' "$build_json" | jq -r '.builds[0].build_id // empty')
   if [ -z "$build_id" ]; then
     echo "Error: chauffeur build did not return a build_id for ${label}" >&2
-    printf '%s\n' "$build_json" >&2
     exit 1
   fi
 
@@ -159,10 +158,10 @@ upload_staged_dir() {
       echo "::error::Build identity check failed for $os_name/$arch on $channel (HTTP $status)" >&2
       exit 1
     fi
-    echo "Verified telemetry build $build_id for $os_name/$arch on $channel"
+    echo "Verified telemetry build for $os_name/$arch on $channel"
   fi
 
-  echo "Uploading files for ${label} (build_id=${build_id})..."
+  echo "Uploading files for ${label}..."
   local files_json
   files_json=$(cd "$staging_dir" && "$CHAUFFEUR_BIN" addfiles --asset addfiles.yml --json)
   local file_uid checksum
@@ -175,7 +174,7 @@ upload_staged_dir() {
   fi
   rm -f "${staging_dir}/addfiles.yml"
 
-  echo "- **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`): build \`${build_id}\`, file \`${file_uid}\`, sha256 \`${checksum}\`" >> "$SUMMARY_FILE"
+  echo "- **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`): verified build and file, sha256 \`${checksum}\`" >> "$SUMMARY_FILE"
   UPLOADED_COUNT=$((UPLOADED_COUNT + 1))
 }
 
@@ -312,40 +311,6 @@ if [ "$INCLUDE_TEMPLATES" = "true" ]; then
 
   if [ "$UPLOADED_COUNT" -eq "$BEFORE_TEMPLATES" ]; then
     echo "Error: INCLUDE_TEMPLATES=true but no export template .tpz files were found in ${ENGINE_DIR} for v${ENGINE_VERSION}." >&2
-    exit 1
-  fi
-fi
-
-if [ "$INCLUDE_HUB" = "true" ]; then
-  if [ -z "$HUB_DIR" ] || [ -z "$HUB_VERSION" ]; then
-    echo "Error: HUB_DIR and HUB_VERSION are required when INCLUDE_HUB=true." >&2
-    exit 1
-  fi
-
-  HUB_TITLE="Blazium Hub v${HUB_VERSION}"
-  HUB_DESC="Blazium Hub v${HUB_VERSION} desktop installer for managing Blazium Engine installations and projects."
-  BEFORE_HUB="$UPLOADED_COUNT"
-
-  upload_raw_files "hub_win_x64" "$HUB_VERSION" windows x86_64 "$HUB_CHANNEL" \
-    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
-    "${HUB_DIR}/BlaziumHub-Setup-${HUB_VERSION}-x86_64.exe"
-
-  upload_raw_files "hub_win_x86" "$HUB_VERSION" windows x86 "$HUB_CHANNEL" \
-    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
-    "${HUB_DIR}/BlaziumHub-Setup-${HUB_VERSION}-x86_32.exe"
-
-  upload_raw_files "hub_linux_x64" "$HUB_VERSION" linux x86_64 "$HUB_CHANNEL" \
-    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
-    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_amd64.deb" \
-    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_amd64.deb.sig"
-
-  upload_raw_files "hub_linux_x86" "$HUB_VERSION" linux x86 "$HUB_CHANNEL" \
-    "$HUB_TITLE" "$HUB_DESC" "hub" "Blazium Hub Installer" \
-    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_i386.deb" \
-    "${HUB_DIR}/blazium-hub_${HUB_VERSION}_i386.deb.sig"
-
-  if [ "$UPLOADED_COUNT" -eq "$BEFORE_HUB" ]; then
-    echo "Error: INCLUDE_HUB=true but no Blazium Hub installer artifacts were found in ${HUB_DIR} for v${HUB_VERSION}." >&2
     exit 1
   fi
 fi

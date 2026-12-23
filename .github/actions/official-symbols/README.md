@@ -4,7 +4,7 @@ Use this action for the Editor, desktop export templates and the runtime used to
 
 ## Release configuration
 
-1. Configure the repository variable `SYMBOL_RECIPIENT_CERT` with the public PEM certificate for the release team. Keep its private key in the protected publication environment as `SYMBOL_UNWRAP_KEY`. Use a separate release-only RSA key. Never reuse an application signing key.
+1. Configure the repository variable `SYMBOL_RECIPIENT_CERT` with the public PEM certificate for the release team. Keep its private key as the `SYMBOL_UNWRAP_KEY` secret restricted to the protected `production` environment. Configure required reviewers and trusted release branches before enabling these workflows. Create and protect the Hub and reporter production environments before their first release. Protect the existing ci_cd and launcher environments as well. Use separate key pairs for ci_cd, Hub, reporter and the games_module → launcher handoff. Only the launcher receives the private key for that handoff. Use a separate release-only RSA key. Never reuse an application signing key.
 2. Grant the publisher only the existing project deploy key. Use a trusted release ref and runner. The build job uses the public certificate and has no need for the private key.
 3. Run the desktop matrix from a clean build. A prior build cached without sealed symbols cannot be published. Rebuild it. The native converter is pinned to Mozilla dump_syms 2.3.9 with per-platform digest checks.
 4. Check the final binaries after signing and packaging. The release gate reads the CodeView identifier and age, GNU build ID or each Mach-O slice UUID independently. Only a matching encrypted payload with function names and line data can pass.

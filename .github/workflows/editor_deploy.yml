@@ -161,6 +161,7 @@ jobs:
           exit 1
 
   deploy-editors:
+    environment: production
     runs-on:  
       group: release-builder
     needs: do-we-deploy-lol

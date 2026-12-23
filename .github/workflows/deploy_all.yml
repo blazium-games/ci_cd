@@ -383,5 +383,5 @@ jobs:
       godot_line: ${{ inputs.godot_line }}
       include_editors: ${{ needs.editor-deploy.result != 'skipped' || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates') && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'editors'))) }}
       include_templates: ${{ needs.template-deploy.result != 'skipped' || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates') && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'templates'))) }}
-      include_hub: true
+      # The Hub publisher verifies its signed runtime and private symbols in blazium-hub.
 
