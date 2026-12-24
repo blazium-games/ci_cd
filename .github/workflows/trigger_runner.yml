@@ -22,7 +22,7 @@ on:
         type: string
         default: 'templates,editors'
       build:
-        description: 'Platforms to build for (comma-separated list like linux, monoglue, ios, macos, android, web, windows)'
+        description: 'Platforms to build for (comma-separated list like linux, monoglue, ios, macos, android, web, windows). Use macos-templates instead of macos to leave out the macOS editors.'
         required: true
         type: string
         default: 'linux,ios,macos,android,web,windows,monoglue'

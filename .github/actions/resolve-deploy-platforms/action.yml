@@ -7,7 +7,7 @@ inputs:
     required: false
     default: ""
   run_id:
-    description: Prior runner id; when set, include every platform
+    description: Prior runner id; when set, include every platform (macOS editors stay out if build says macos-templates)
     required: false
     default: ""
 
@@ -16,8 +16,11 @@ outputs:
     description: Whether Linux artifacts are in this deploy
     value: ${{ steps.resolve.outputs.linux }}
   macos:
-    description: Whether macOS artifacts are in this deploy
+    description: Whether macOS editors are in this deploy
     value: ${{ steps.resolve.outputs.macos }}
+  macos_templates:
+    description: Whether macOS export templates are in this deploy
+    value: ${{ steps.resolve.outputs.macos_templates }}
   windows:
     description: Whether Windows artifacts are in this deploy
     value: ${{ steps.resolve.outputs.windows }}
@@ -60,6 +63,14 @@ runs:
 
         LINUX=$(include linux)
         MACOS=$(include macos)
+        MACOS_TEMPLATES="$MACOS"
+        # macos-templates ships the templates without the notarized editors.
+        if requested macos-templates; then
+          MACOS_TEMPLATES=true
+          if ! requested macos; then
+            MACOS=false
+          fi
+        fi
         WINDOWS=$(include windows)
         ANDROID=$(include android)
         WEB=$(include web)
@@ -67,6 +78,7 @@ runs:
 
         echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
         echo "macos=$MACOS" >> "$GITHUB_OUTPUT"
+        echo "macos_templates=$MACOS_TEMPLATES" >> "$GITHUB_OUTPUT"
         echo "windows=$WINDOWS" >> "$GITHUB_OUTPUT"
         echo "android=$ANDROID" >> "$GITHUB_OUTPUT"
         echo "web=$WEB" >> "$GITHUB_OUTPUT"
@@ -74,4 +86,4 @@ runs:
 
         echo "### Resolved deploy platforms" >> "$GITHUB_STEP_SUMMARY"
         echo "run_id=${RUN_ID:-<empty>} build=$BUILD" >> "$GITHUB_STEP_SUMMARY"
-        echo "linux=$LINUX macos=$MACOS windows=$WINDOWS android=$ANDROID web=$WEB ios=$IOS" >> "$GITHUB_STEP_SUMMARY"
+        echo "linux=$LINUX macos=$MACOS macos_templates=$MACOS_TEMPLATES windows=$WINDOWS android=$ANDROID web=$WEB ios=$IOS" >> "$GITHUB_STEP_SUMMARY"

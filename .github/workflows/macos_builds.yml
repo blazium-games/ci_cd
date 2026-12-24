@@ -58,7 +58,8 @@ jobs:
 
   editor-check:
     name: Checking Editor build.sha
-    if: contains(github.event.client_payload.build_type, 'editors')
+    # 'macos-templates' in the build list leaves the notarized editors out.
+    if: contains(github.event.client_payload.build_type, 'editors') && contains(github.event.client_payload.build, 'macos')
     runs-on: ubuntu-latest
     outputs:
       compile: ${{ steps.compile.outputs.should_compile }}
@@ -111,7 +112,7 @@ jobs:
     runs-on: macos-15
     name: Building ${{ matrix.name }}
     needs: editor-check
-    if: ${{ contains(github.event.client_payload.build_type, 'editors') }}
+    if: ${{ contains(github.event.client_payload.build_type, 'editors') && contains(github.event.client_payload.build, 'macos') }}
     strategy:
       max-parallel: 1
       fail-fast: false

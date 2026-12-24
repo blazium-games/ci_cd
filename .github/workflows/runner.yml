@@ -183,6 +183,7 @@ jobs:
             contains(github.event.client_payload.build, 'windows') ||
             contains(github.event.client_payload.build, 'linux') ||
             contains(github.event.client_payload.build, 'macos') ||
+            contains(github.event.client_payload.build, 'macos-templates') ||
             contains(github.event.client_payload.build, 'android') ||
             contains(github.event.client_payload.build, 'ios')
           ) &&
@@ -280,7 +281,7 @@ jobs:
     if: >-
       always() &&
       !cancelled() &&
-      contains(github.event.client_payload.build, 'macos') &&
+      (contains(github.event.client_payload.build, 'macos') || contains(github.event.client_payload.build, 'macos-templates')) &&
       !github.event.client_payload.run_id &&
       needs.get-latest-sha.result == 'success' &&
       needs.monoglue-build.result != 'failure'
