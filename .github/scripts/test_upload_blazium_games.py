@@ -17,7 +17,7 @@ echo "$*" >> "$LOG"
 case "$1" in
   setfiles) touch addfiles.yml ;;
   build) echo '{"builds":[{"build_id":"build-1"}]}' ;;
-  addfiles) echo '{"builds":[{"file_uid":"f","checksum":"c"}]}' ;;
+  addfiles) echo '{"builds":[{"file_uid":"f","checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}' ;;
 esac
 """
 CURL = """#!/usr/bin/env bash
@@ -39,6 +39,25 @@ class Upload(unittest.TestCase):
         self.dir = pathlib.Path(folder.name)
         (self.dir / "assets").mkdir()
         (self.dir / "bin").mkdir()
+        python3 = self.dir / "bin" / "python3"
+        python3.write_text(
+            "#!/usr/bin/env bash\n"
+            "if [[ \"$*\" == *official_symbols.py* ]]; then\n"
+            "  echo 'Verified native release symbols'\n"
+            "  exit 0\n"
+            "fi\n"
+            "here=$(cd \"$(dirname \"$0\")\" && pwd)\n"
+            "IFS=:\n"
+            "for dir in $PATH; do\n"
+            "  [ \"$dir\" = \"$here\" ] && continue\n"
+            "  if [ -x \"$dir/python3\" ]; then exec \"$dir/python3\" \"$@\"; fi\n"
+            "  if [ -x \"$dir/python\" ]; then exec \"$dir/python\" \"$@\"; fi\n"
+            "done\n"
+            "echo 'python3 not found' >&2\n"
+            "exit 127\n",
+            newline="\n",
+        )
+        python3.chmod(0o755)
         for name, text in {"chauffeur": CHAUFFEUR, "curl": CURL}.items():
             path = self.dir / "bin" / name
             path.write_text(text, newline="\n")
@@ -58,6 +77,8 @@ class Upload(unittest.TestCase):
                 "ENGINE_DIR": (self.dir / "assets").as_posix(), "ENGINE_VERSION": "1.0", "EDITOR_BUILD_ID": COMMIT,
                 "INCLUDE_TEMPLATES": "false", "INCLUDE_HUB": "false",
                 "BLAZIUM_ACCESS_TOKEN": "test", "BLAZIUM_SECRET_KEY": "test",
+                "NATIVE_SYMBOL_BUNDLES": str(self.dir / "symbols"),
+                "SYMBOL_UNWRAP_KEY": "test",
             } | env,
             capture_output=True, text=True, check=False,
         )

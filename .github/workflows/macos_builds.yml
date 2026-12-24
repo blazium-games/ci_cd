@@ -302,7 +302,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: ${{ matrix.target }}
           tests: false
@@ -311,10 +311,18 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: ${{ matrix.target }}
           tests: false
+
+      - name: Validate native release identities and seal private symbols
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/official-symbols
+        with:
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       - name: Save Godot build cache
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -479,13 +487,13 @@ jobs:
             cache-name: macos-template
             target: template_release
             mono: false
-            sconsflags: debug_symbols=no ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: ${{ github.event.client_payload.production && 'production=yes' || '' }}
 
           - name: Template/w MONO
             cache-name: macos-template-mono
             target: template_release
             mono: true
-            sconsflags: debug_symbols=no module_mono_enabled=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: module_mono_enabled=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
 
     steps:
       - name: Checkout CI actions
@@ -621,7 +629,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: arch=arm64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          sconsflags: arch=arm64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: template_release
           tests: false
@@ -630,7 +638,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: arch=arm64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          sconsflags: arch=arm64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: template_debug
           tests: false
@@ -639,7 +647,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: arch=x86_64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          sconsflags: arch=x86_64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: template_release
           tests: false
@@ -648,10 +656,18 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: arch=x86_64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          sconsflags: arch=x86_64 ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }}
           platform: macos
           target: template_debug
           tests: false
+
+      - name: Validate native release identities and seal private symbols
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/official-symbols
+        with:
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       - name: Save Godot build cache
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}

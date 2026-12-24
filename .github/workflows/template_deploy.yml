@@ -168,6 +168,7 @@ jobs:
           echo "Deploy gate refused to proceed." >> $GITHUB_STEP_SUMMARY
           exit 1
   deploy-templates:
+    environment: production
     needs: do-we-deploy-lol
     if: >
       needs.do-we-deploy-lol.outputs.proceed == 'true' ||
@@ -401,6 +402,22 @@ jobs:
           else
             echo "Directory ${GITHUB_WORKSPACE}/templates/mono does not exist." >> $GITHUB_STEP_SUMMARY
           fi
+
+      - name: Fetch sealed symbols for desktop release checks
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-symbols-*
+          path: ${{ runner.temp }}/release-symbols
+
+      - name: Refuse to publish a native binary missing its verified symbols
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        shell: bash
+        env:
+          SYMBOL_UNWRAP_KEY: ${{ secrets.SYMBOL_UNWRAP_KEY }}
+        run: |
+          set -euo pipefail
+          python3 .github/actions/official-symbols/official_symbols.py check --binary templates --bundles "$RUNNER_TEMP/release-symbols"
 
       - name: Generate Checksums for Templates
         uses: ./.github/actions/checksum-txt-generator

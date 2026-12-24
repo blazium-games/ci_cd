@@ -368,7 +368,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }} linkflags=-Wl,--build-id=sha1
           platform: linuxbsd
           target: ${{ matrix.config.target }}
 
@@ -377,6 +377,14 @@ jobs:
         run: |
           ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=linuxbsd
 
+
+      - name: Validate native release identities and seal private symbols
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/official-symbols
+        with:
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.config.cache-name }}
 
       - name: Save Godot build cache
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -765,9 +773,17 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }} linkflags=-Wl,--build-id=sha1
           platform: linuxbsd
           target: ${{ matrix.config.target }}
+
+      - name: Validate native release identities and seal private symbols
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/official-symbols
+        with:
+          binary: bin
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.config.cache-name }}
 
       - name: Save Godot build cache
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
