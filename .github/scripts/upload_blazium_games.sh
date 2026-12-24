@@ -4,6 +4,7 @@
 # chauffeur. Never prints secrets and never changes listing visibility.
 set -euo pipefail
 
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 CHAUFFEUR_BIN="${CHAUFFEUR_BIN:-chauffeur}"
 ENGINE_DIR="${ENGINE_DIR:-}"
 HUB_DIR="${HUB_DIR:-}"
@@ -60,6 +61,15 @@ upload_staged_dir() {
   local app_id="${8:-}"
   local app_name="${9:-}"
 
+  local external_id=""
+  # Only packages that stamp the editor identity. Templates and Hub are
+  # separate products. Android headset packages reuse the standard binary.
+  case "$app_id" in
+    ""|web-editor) external_id="${EDITOR_BUILD_ID:?missing editor commit}" ;;
+    editor-mono) external_id="${EDITOR_BUILD_ID:?missing editor commit}.mono" ;;
+  esac
+  python3 "$SCRIPT_DIR/check_editor_identity.py" "$staging_dir" "$app_id" "$external_id"
+
   local meta_dir="${WORK_ROOT}/meta"
   rm -rf "$meta_dir"
   mkdir -p "$meta_dir"
@@ -114,14 +124,8 @@ upload_staged_dir() {
   fi
 
   echo "Registering build for ${label}..."
-  local build_json external_id=""
+  local build_json
   local -a args=(build --asset "${meta_dir}/build.yml" --json)
-  # Only packages that stamp the editor identity. Templates and Hub are
-  # separate products. Android headset packages reuse the standard binary.
-  case "$app_id" in
-    ""|web-editor) external_id="${EDITOR_BUILD_ID:?missing editor commit}" ;;
-    editor-mono) external_id="${EDITOR_BUILD_ID:?missing editor commit}.mono" ;;
-  esac
   if [[ -n "$external_id" ]]; then args+=(--external-id "$external_id"); fi
   build_json=$("$CHAUFFEUR_BIN" "${args[@]}")
   local build_id
