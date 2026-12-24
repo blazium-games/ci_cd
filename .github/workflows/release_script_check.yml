@@ -1,0 +1,19 @@
+name: Release script check
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/release_script_check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/test_upload_blazium_games.py -v
