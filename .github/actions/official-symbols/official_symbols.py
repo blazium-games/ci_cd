@@ -44,9 +44,33 @@ def execute(*command, credentialed=False):
         for name in ("BLAZIUM_ACCESS_TOKEN", "BLAZIUM_SECRET_KEY"):
             require(bool(os.environ.get(name)), "Missing scoped symbol publishing credentials")
             env[name] = os.environ[name]
-    result = subprocess.run(command, env=env, capture_output=True, timeout=1200)
-    require(result.returncode == 0, "Required release tool failed. Inspect locally with private inputs.")
+    name = Path(command[0]).stem
+    try:
+        result = subprocess.run(command, env=env, capture_output=True, timeout=1200)
+    except subprocess.TimeoutExpired:
+        raise ReleaseError(name + " did not finish within 20 minutes") from None
+    except OSError:
+        raise ReleaseError(name + " could not be started") from None
+    # Only chauffeur's own error is shown. The other tools can quote symbols, keys or build paths.
+    reason = ": " + chauffeur_error(result.stdout) if credentialed and result.returncode else ""
+    require(result.returncode == 0, name + " failed with exit code " + str(result.returncode) + reason)
     return result.stdout
+
+
+def chauffeur_error(output):
+    """The error field of chauffeur's JSON answer, on one line, without keys, IDs or paths."""
+    try:
+        payload = json.loads(output)
+        text = payload["error"]
+        text = text if isinstance(text, str) else str(text["message"])
+    except (ValueError, TypeError, KeyError):
+        return "no readable error"
+    for name in ("BLAZIUM_ACCESS_TOKEN", "BLAZIUM_SECRET_KEY"):
+        if os.environ.get(name):
+            text = text.replace(os.environ[name], "[hidden]")
+    text = re.sub(r"\S*[\\/]\S*", "[path]", text)
+    text = re.sub(r"[\w+=.~-]{24,}", "[hidden]", text)
+    return " ".join(re.sub(r"[^ -~]", " ", text).split())[:300] or "no readable error"
 
 
 def converter(directory):

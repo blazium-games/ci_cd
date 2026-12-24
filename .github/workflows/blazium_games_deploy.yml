@@ -144,17 +144,19 @@ jobs:
           run-id: ${{ github.event.client_payload.symbol_run_id || github.event.client_payload.run_id }}
 
       - name: Install chauffeur CLI
+        env:
+          CHAUFFEUR_VERSION: 0.1.55
         run: |
           set -euo pipefail
           mkdir -p /tmp/chauffeur-bin
-          if curl -fsSL -o /tmp/chauffeur.zip https://cdn.blazium.online/tools/chauffeur/linux-amd64/latest/archive/default; then
+          if curl -fsSL -o /tmp/chauffeur.zip https://cdn.blazium.online/tools/chauffeur/linux-amd64/$CHAUFFEUR_VERSION/archive/default; then
             unzip -o /tmp/chauffeur.zip chauffeur -d /tmp/chauffeur-bin
             chmod +x /tmp/chauffeur-bin/chauffeur
             export PATH="/tmp/chauffeur-bin:$PATH"
             echo "/tmp/chauffeur-bin" >> "$GITHUB_PATH"
           else
             echo "::warning::Failed to download chauffeur from CDN; falling back to @blazium-games/cli via npm"
-            npm install -g @blazium-games/cli
+            npm install -g "@blazium-games/cli@$CHAUFFEUR_VERSION"
           fi
           chauffeur --version
 

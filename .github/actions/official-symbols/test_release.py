@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import platform
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -90,6 +91,31 @@ class ReleaseCheck(unittest.TestCase):
             envelope.write_bytes(change)
             with self.assertRaises(symbols.ReleaseError):
                 symbols.process_package(binary, bundles, key, root / "damaged")
+
+    def test_tool_errors(self):
+        keys = {"BLAZIUM_ACCESS_TOKEN": "short-token", "BLAZIUM_SECRET_KEY": "s3cr3t"}
+
+        def run(output, command="chauffeur", **options):
+            done = subprocess.CompletedProcess([], 2, output.encode(), b"private stderr")
+            with patch.dict(symbols.os.environ, keys), patch.object(symbols.subprocess, "run", return_value=done):
+                with self.assertRaises(symbols.ReleaseError) as caught:
+                    symbols.execute(command, **options)
+            return str(caught.exception)
+
+        refused = "API error [5020]: Could not store the symbol file; try again"
+        self.assertEqual(run(json.dumps({"ok": False, "error": refused}, indent=2), credentialed=True),
+                         "chauffeur failed with exit code 2: " + refused)
+        leaky = "bad key s3cr3t for short-token\n::warning::x in /tmp/a/private.sym or C:\\work\\b.sym id " + "A1" * 20
+        text = run(json.dumps({"error": leaky}), credentialed=True)
+        self.assertNotIn("\n", text)
+        for private in (*keys.values(), "private", "work", "A1A1"):
+            self.assertNotIn(private, text)
+        for unreadable in ("", "private text", "[]", '{"error": null}', '{"ok": false}'):
+            self.assertEqual(run(unreadable, credentialed=True), "chauffeur failed with exit code 2: no readable error")
+        self.assertEqual(run("private symbols", "/usr/bin/openssl"), "openssl failed with exit code 2")
+        with patch.object(symbols.subprocess, "run", side_effect=subprocess.TimeoutExpired("private", 1)):
+            with self.assertRaisesRegex(symbols.ReleaseError, "^openssl did not finish"):
+                symbols.execute("openssl")
 
 
 if __name__ == "__main__":
