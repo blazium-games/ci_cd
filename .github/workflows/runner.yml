@@ -140,6 +140,17 @@ jobs:
           version: ${{ steps.new_version.outputs.version_string }}
           deploy_type: ${{ steps.channel.outputs.external_status }}
 
+      - name: Refuse a deploy of a retired engine line
+        env:
+          LINE: ${{ steps.line.outputs.reference }}
+          DEPLOY: ${{ join(github.event.client_payload.deploy, ',') }}
+        run: |
+          # blazium-dev gets no nightly, prerelease or release. It can still be compiled without a deploy.
+          if [ "$LINE" != "$GODOT_BASE_BRANCH" ] && [ -n "$DEPLOY" ]; then
+            echo "::error::$LINE is not released, only $GODOT_BASE_BRANCH is. Set deploy to none to only compile."
+            exit 1
+          fi
+
 
   static-checks:
     name: 📊 Static checks
