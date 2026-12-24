@@ -329,6 +329,11 @@ jobs:
       !cancelled() && 
       needs.*.result != 'failure' && 
       needs.*.result != 'cancelled'
+    # Called workflows cannot ask for more than this job has.
+    permissions:
+      contents: read
+      packages: read
+      actions: read
     uses: ./.github/workflows/deploy_all.yml
     secrets: inherit
     with:

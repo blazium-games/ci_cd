@@ -324,6 +324,13 @@ jobs:
           recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
           name: native-symbols-${{ matrix.cache-name }}
 
+      - name: Save Godot build cache
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-cache-save
+        with:
+          cache-name: ${{ matrix.cache-name }}
+        continue-on-error: true
+
       - name: Prepare Editor
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
@@ -661,6 +668,13 @@ jobs:
           binary: bin
           recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
           name: native-symbols-${{ matrix.cache-name }}
+
+      - name: Save Godot build cache
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-cache-save
+        with:
+          cache-name: ${{ matrix.cache-name }}
+        continue-on-error: true
 
       - name: Prepare Templates
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
