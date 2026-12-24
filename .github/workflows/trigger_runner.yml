@@ -13,7 +13,7 @@ on:
         required: true
         default: 'nightly'
       branch:
-        description: 'Branch to build from'
+        description: 'Engine branch to build from. Only blazium_4.8 is released; blazium-dev can only be compiled with deploy set to none.'
         required: true
         default: 'blazium_4.8'
       build_type:
@@ -42,7 +42,7 @@ on:
         type: string
         default: ''
       deploy:
-        description: 'Deploy (comma-separated list like templates, editors, platforms, web_editor, walledgardens, blazium_games)'
+        description: 'Deploy (comma-separated list like templates, editors, platforms, web_editor, walledgardens, blazium_games). Enter none to publish nothing; an empty field uses the default.'
         required: true
         type: string
         default: 'templates,editors'
@@ -70,7 +70,7 @@ jobs:
           # Convert the comma-separated string inputs into arrays
           build_type=$(printf '%s' '${{ inputs.build_type }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
           build=$(printf '%s' '${{ inputs.build }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
-          if [ -z '${{ inputs.deploy }}' ]; then
+          if [ -z '${{ inputs.deploy }}' ] || [ '${{ inputs.deploy }}' = 'none' ]; then
             deploy='[]'
           else
             deploy=$(printf '%s' '${{ inputs.deploy }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
