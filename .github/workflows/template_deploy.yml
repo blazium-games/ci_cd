@@ -365,6 +365,23 @@ jobs:
           input_dir: ${{ github.workspace }}/extracted
           output_dir: ${{ github.workspace }}/templates/mono
 
+      - name: Bundle verified crash_reporter (0.1.13+) into desktop templates
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARGS=()
+          if [ "${{ steps.platforms.outputs.windows }}" = "true" ]; then
+            ARGS+=(--windows)
+          fi
+          if [ "${{ steps.platforms.outputs.linux }}" = "true" ]; then
+            ARGS+=(--linux)
+          fi
+          python3 "${GITHUB_WORKSPACE}/.github/scripts/fetch_crash_reporter_templates.py" \
+            "${ARGS[@]}" \
+            --out-dir "${GITHUB_WORKSPACE}/templates" \
+            --out-dir "${GITHUB_WORKSPACE}/templates/mono"
+
       - name: List Templates Directory
         shell: bash
         run: |
@@ -448,7 +465,7 @@ jobs:
               [ -e "$f" ] || continue
               base=$(basename "$f")
               case "$base" in
-                version.txt|checksum.txt) continue ;;
+                version.txt|checksum.txt|crash_reporter_*) continue ;;
               esac
               if [ -f "$CDN_DIR/$base" ] || [ -f "$CDN_DIR/${base}.zip" ]; then
                 echo "Skipping duplicate $base"
@@ -470,7 +487,7 @@ jobs:
               [ -e "$f" ] || continue
               base=$(basename "$f")
               case "$base" in
-                version.txt|checksum.txt) continue ;;
+                version.txt|checksum.txt|crash_reporter_*) continue ;;
               esac
               mono_name="$base"
               if [[ "$base" != *.mono.* ]] && [[ "$base" != mono_* ]]; then

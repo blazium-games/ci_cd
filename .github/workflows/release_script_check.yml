@@ -16,4 +16,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 .github/scripts/test_upload_blazium_games.py -v
+      - run: |
+          python3 .github/scripts/test_upload_blazium_games.py -v
+          python3 .github/scripts/test_fetch_crash_reporter_templates.py -v
