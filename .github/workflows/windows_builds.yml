@@ -528,7 +528,7 @@ jobs:
           - name: Template Screensaver (64bit)
             cache-name: windows-template-screensaver-64bit
             target: template_release
-            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: arch=x86_64 screensaver_template=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
             arch: x64
             mono: false
             flavor: screensaver
@@ -540,7 +540,7 @@ jobs:
           - name: Debug Template Screensaver (64bit)
             cache-name: windows-debug-template-screensaver-64bit
             target: template_debug
-            sconsflags: arch=x86_64 screensaver_template=yes extra_suffix=screensaver ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: arch=x86_64 screensaver_template=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
             arch: x64
             mono: false
             flavor: screensaver
@@ -552,7 +552,7 @@ jobs:
           - name: Template Live Wallpaper (64bit)
             cache-name: windows-template-livewallpaper-64bit
             target: template_release
-            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: arch=x86_64 livewallpaper_template=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
             arch: x64
             mono: false
             flavor: livewallpaper
@@ -564,7 +564,7 @@ jobs:
           - name: Debug Template Live Wallpaper (64bit)
             cache-name: windows-debug-template-livewallpaper-64bit
             target: template_debug
-            sconsflags: arch=x86_64 livewallpaper_template=yes extra_suffix=livewallpaper ${{ github.event.client_payload.production && 'production=yes' || '' }}
+            sconsflags: arch=x86_64 livewallpaper_template=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
             arch: x64
             mono: false
             flavor: livewallpaper
