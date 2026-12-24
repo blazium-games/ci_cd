@@ -410,6 +410,18 @@ jobs:
           pattern: native-symbols-*
           path: ${{ runner.temp }}/release-symbols
 
+      # A reused build left its sealed symbols on the run that compiled it.
+      # The check below stops the release with advice when they are still missing.
+      - name: Fetch sealed symbols of reused builds
+        if: (github.event.client_payload.symbol_run_id || github.event.client_payload.run_id) && (steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true')
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-symbols-*
+          path: ${{ runner.temp }}/release-symbols/reused
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.client_payload.symbol_run_id || github.event.client_payload.run_id }}
+
       - name: Refuse to publish a native binary missing its verified symbols
         if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
         shell: bash

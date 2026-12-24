@@ -88,6 +88,7 @@ Open **Actions → [Trigger Build](https://github.com/blazium-games/ci_cd/action
 | `deploy` | Where to ship: `templates, editors, platforms, web_editor, walledgardens, blazium_games`. Leave it empty to only build. |
 | `force` | Rebuild even if Cerebro already has the builds. |
 | `run_id` | Reuse the builds of an earlier run and only deploy. |
+| `symbol_run_id` | The run that compiled the builds you reuse. Desktop deploys need its sealed symbols. Empty uses `run_id`. |
 
 Every job writes what it did to its run summary: which builds it reused, what it uploaded, and the checksums it wrote.
 
