@@ -106,6 +106,77 @@ def pe_identity(binary):
     raise ReleaseError("Shipped PE does not contain a PDB identity")
 
 
+def elf_notes(data, offset, size):
+    pos = offset
+    end = offset + size
+    while pos + 12 <= end:
+        namesz, descsz, ntype = struct.unpack_from("<III", data, pos)
+        pos += 12
+        name = data[pos:pos + namesz]
+        pos = (pos + namesz + 3) & ~3
+        desc = data[pos:pos + descsz]
+        pos = (pos + descsz + 3) & ~3
+        yield name, ntype, desc
+        if pos > end:
+            break
+
+
+def elf_build_id(binary):
+    """Read the GNU build ID from ELF notes. Do not use readelf: it exits 1 on unknown notes."""
+    data = binary.read_bytes()
+    require(len(data) >= 52 and data[:4] == b"\x7fELF", "Shipped ELF lacks a GNU build ID")
+    require(data[5] == 1, "Only little-endian ELF is supported")
+    ei_class = data[4]
+    ranges = []
+    if ei_class == 2:
+        require(len(data) >= 64, "Shipped ELF lacks a GNU build ID")
+        e_phoff = struct.unpack_from("<Q", data, 32)[0]
+        e_shoff = struct.unpack_from("<Q", data, 40)[0]
+        e_phentsize, e_phnum = struct.unpack_from("<HH", data, 54)
+        e_shentsize, e_shnum = struct.unpack_from("<HH", data, 58)
+        for index in range(e_phnum):
+            off = e_phoff + index * e_phentsize
+            require(off + 56 <= len(data), "Shipped ELF lacks a GNU build ID")
+            p_type, _, p_offset, _, _, p_filesz, _, _ = struct.unpack_from("<IIQQQQQQ", data, off)
+            if p_type == 4:
+                ranges.append((p_offset, p_filesz))
+        if not ranges:
+            for index in range(e_shnum):
+                off = e_shoff + index * e_shentsize
+                require(off + 64 <= len(data), "Shipped ELF lacks a GNU build ID")
+                sh_type = struct.unpack_from("<I", data, off + 4)[0]
+                sh_offset, sh_size = struct.unpack_from("<QQ", data, off + 24)
+                if sh_type == 7:
+                    ranges.append((sh_offset, sh_size))
+    elif ei_class == 1:
+        e_phoff = struct.unpack_from("<I", data, 28)[0]
+        e_shoff = struct.unpack_from("<I", data, 32)[0]
+        e_phentsize, e_phnum = struct.unpack_from("<HH", data, 42)
+        e_shentsize, e_shnum = struct.unpack_from("<HH", data, 46)
+        for index in range(e_phnum):
+            off = e_phoff + index * e_phentsize
+            require(off + 32 <= len(data), "Shipped ELF lacks a GNU build ID")
+            p_type, p_offset, _, _, p_filesz, _, _, _ = struct.unpack_from("<IIIIIIII", data, off)
+            if p_type == 4:
+                ranges.append((p_offset, p_filesz))
+        if not ranges:
+            for index in range(e_shnum):
+                off = e_shoff + index * e_shentsize
+                require(off + 40 <= len(data), "Shipped ELF lacks a GNU build ID")
+                sh_type = struct.unpack_from("<I", data, off + 4)[0]
+                sh_offset, sh_size = struct.unpack_from("<II", data, off + 16)
+                if sh_type == 7:
+                    ranges.append((sh_offset, sh_size))
+    else:
+        raise ReleaseError("Shipped ELF lacks a GNU build ID")
+    for offset, size in ranges:
+        require(offset + size <= len(data), "Shipped ELF lacks a GNU build ID")
+        for name, ntype, desc in elf_notes(data, offset, size):
+            if ntype == 3 and name.startswith(b"GNU") and len(desc) >= 16:
+                return desc
+    raise ReleaseError("Shipped ELF lacks a GNU build ID")
+
+
 def identities(binary):
     require(binary.is_file() and not binary.is_symlink(), "Missing release binary")
     with binary.open("rb") as f:
@@ -113,10 +184,7 @@ def identities(binary):
     if magic[:2] == b"MZ":
         return {"windows": pe_identity(binary)}
     if magic == b"\x7fELF":
-        notes = execute("readelf", "-nW", binary)
-        match = re.search(rb"Build ID:\s*([0-9A-Fa-f]{32,})", notes)
-        require(match, "Shipped ELF lacks a GNU build ID")
-        key = uuid.UUID(bytes_le=bytes.fromhex(match[1][:32].decode()))
+        key = uuid.UUID(bytes_le=elf_build_id(binary)[:16])
         return {"linux": key.hex.upper() + "0"}
     return mach_identities(binary)
 
