@@ -67,7 +67,7 @@ runs:
           template_debug|template_release)
             case "${{ inputs.platform }}" in
               windows|linuxbsd) TEMPLATE_MODULES="crash_reporter=yes analytics=yes" ;;
-              web) TEMPLATE_MODULES="analytics=yes" ;;
+              web|macos|android|ios) TEMPLATE_MODULES="analytics=yes" ;;
             esac
             ;;
         esac
