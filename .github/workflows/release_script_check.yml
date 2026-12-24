@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - ".github/scripts/**"
+      - ".github/actions/resolve-*/**"
+      - ".github/workflows/runner.yml"
+      - ".github/workflows/macos_builds.yml"
+      - ".github/workflows/template_deploy.yml"
+      - ".github/workflows/editor_deploy.yml"
+      - ".github/workflows/deploy_all.yml"
       - ".github/workflows/release_script_check.yml"
 
 permissions:
@@ -19,3 +25,4 @@ jobs:
       - run: |
           python3 .github/scripts/test_upload_blazium_games.py -v
           python3 .github/scripts/test_fetch_crash_reporter_templates.py -v
+          python3 .github/scripts/test_macos_templates_only.py -v

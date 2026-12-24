@@ -136,6 +136,7 @@ jobs:
           elif platform_ok monoglue "${{ inputs.monoglue-build }}" &&
                platform_ok windows "${{ inputs.windows-build }}" &&
                platform_ok macos "${{ inputs.macos-build }}" &&
+               platform_ok macos-templates "${{ inputs.macos-build }}" &&
                platform_ok linux "${{ inputs.linux-build }}" &&
                platform_ok android "${{ inputs.android-build }}" &&
                platform_ok ios "${{ inputs.ios-build }}" &&
@@ -197,7 +198,7 @@ jobs:
         with:
           suffix: ${{ inputs.external_status }}
           linux: ${{ steps.platforms.outputs.linux }}
-          macos: ${{ steps.platforms.outputs.macos }}
+          macos: ${{ steps.platforms.outputs.macos_templates }}
           windows: ${{ steps.platforms.outputs.windows }}
           android: ${{ steps.platforms.outputs.android }}
           web: ${{ steps.platforms.outputs.web }}
@@ -307,7 +308,7 @@ jobs:
           output_dir: ${{ github.workspace }}/templates/mono
 
       - name: Copy & Rename MacOS Templates
-        if: steps.platforms.outputs.macos == 'true'
+        if: steps.platforms.outputs.macos_templates == 'true'
         uses: ./.github/actions/multi-copy-rename
         with:
           names: ${{ steps.artifacts.outputs.macos_names }}
@@ -327,7 +328,7 @@ jobs:
           output_dir: ${{ github.workspace }}/templates
 
       - name: Copy & Rename MacOS Templates (mono)
-        if: steps.platforms.outputs.macos == 'true'
+        if: steps.platforms.outputs.macos_templates == 'true'
         uses: ./.github/actions/multi-copy-rename
         with:
           names: ${{ steps.artifacts.outputs.macos_mono_names }}
@@ -404,7 +405,7 @@ jobs:
           fi
 
       - name: Fetch sealed symbols for desktop release checks
-        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos_templates == 'true'
         uses: actions/download-artifact@v4
         with:
           pattern: native-symbols-*
@@ -413,7 +414,7 @@ jobs:
       # A reused build left its sealed symbols on the run that compiled it.
       # The check below stops the release with advice when they are still missing.
       - name: Fetch sealed symbols of reused builds
-        if: (github.event.client_payload.symbol_run_id || github.event.client_payload.run_id) && (steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true')
+        if: (github.event.client_payload.symbol_run_id || github.event.client_payload.run_id) && (steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos_templates == 'true')
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -423,7 +424,7 @@ jobs:
           run-id: ${{ github.event.client_payload.symbol_run_id || github.event.client_payload.run_id }}
 
       - name: Refuse to publish a native binary missing its verified symbols
-        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
+        if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos_templates == 'true'
         shell: bash
         env:
           SYMBOL_UNWRAP_KEY: ${{ secrets.SYMBOL_UNWRAP_KEY }}

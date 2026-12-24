@@ -84,7 +84,7 @@ Open **Actions → [Trigger Build](https://github.com/blazium-games/ci_cd/action
 | `production` | Turns on `production=yes` (optimized builds, no debug symbols). Use it for releases. |
 | `branch` | The engine branch to build: `blazium_4.8` for 0.9.x or `blazium-dev` for 0.6.x. |
 | `build_type` | `templates`, `editors`, or both. |
-| `build` | Platforms: `linux, macos, windows, web, android, ios, monoglue`. |
+| `build` | Platforms: `linux, macos, windows, web, android, ios, monoglue`. Use `macos-templates` instead of `macos` to ship the macOS export templates without the macOS editors, for example while Apple refuses notarization. |
 | `deploy` | Where to ship: `templates, editors, platforms, web_editor, walledgardens, blazium_games`. Leave it empty to only build. |
 | `force` | Rebuild even if Cerebro already has the builds. |
 | `run_id` | Reuse the builds of an earlier run and only deploy. |
