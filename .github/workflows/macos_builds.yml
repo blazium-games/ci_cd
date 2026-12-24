@@ -202,6 +202,7 @@ jobs:
           fi
           echo "Signing with: $SIGNING_IDENTITY"
           echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY" >> $GITHUB_ENV
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> $GITHUB_ENV
   
       - name: Install binutils
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -355,6 +356,11 @@ jobs:
 
       - name: Package Editor
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APP_SPECIFIC_PASSWORD: ${{ secrets.APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
           MONO_SUFFIX=""
           MONO_FSUFFIX=""
@@ -397,9 +403,24 @@ jobs:
           # Package the application into a zip file
           bash "${GITHUB_WORKSPACE}/.github/scripts/create_zip.sh" "Blazium_macos.universal.zip" "Blazium${MONO_SUFFIX}.app"
 
-          /Applications/Xcode.app/Contents/Developer/usr/bin/notarytool store-credentials "AppleID" --apple-id "${{ secrets.APPLE_ID }}" --password "${{ secrets.APP_SPECIFIC_PASSWORD }}" --team-id "${{ secrets.APPLE_TEAM_ID }}"
+          trim() { printf '%s' "$1" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          APPLE_ID="$(trim "$APPLE_ID")"
+          APP_SPECIFIC_PASSWORD="$(trim "$APP_SPECIFIC_PASSWORD")"
+          APPLE_TEAM_ID="$(trim "$APPLE_TEAM_ID")"
+          if [ -z "$APPLE_ID" ] || [ -z "$APP_SPECIFIC_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; then
+            echo "::error::Apple notarization secrets APPLE_ID, APP_SPECIFIC_PASSWORD, and APPLE_TEAM_ID must be set."
+            exit 1
+          fi
+          if [ -z "${KEYCHAIN_PATH:-}" ] || [ ! -f "$KEYCHAIN_PATH" ]; then
+            echo "::error::The macOS signing keychain is missing."
+            exit 1
+          fi
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" "$HOME/Library/Keychains/login.keychain-db"
 
-          /Applications/Xcode.app/Contents/Developer/usr/bin/notarytool submit Blazium_macos.universal.zip --wait --keychain-profile "AppleID"
+          /Applications/Xcode.app/Contents/Developer/usr/bin/notarytool store-credentials "AppleID" --apple-id "$APPLE_ID" --password "$APP_SPECIFIC_PASSWORD" --team-id "$APPLE_TEAM_ID" --keychain "$KEYCHAIN_PATH"
+
+          /Applications/Xcode.app/Contents/Developer/usr/bin/notarytool submit Blazium_macos.universal.zip --wait --keychain-profile "AppleID" --keychain "$KEYCHAIN_PATH"
 
           xcrun stapler staple Blazium${MONO_SUFFIX}.app
 
