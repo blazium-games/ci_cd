@@ -133,6 +133,16 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.symbol_run_id || github.run_id }}
 
+      - name: Fetch sealed symbols of reused builds
+        if: env.DRY_RUN != 'true' && (env.INCLUDE_EDITORS == 'true' || env.INCLUDE_TEMPLATES == 'true') && (github.event.client_payload.symbol_run_id || github.event.client_payload.run_id)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: native-symbols-*
+          path: ${{ runner.temp }}/release-symbols/reused
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.client_payload.symbol_run_id || github.event.client_payload.run_id }}
+
       - name: Install chauffeur CLI
         run: |
           set -euo pipefail

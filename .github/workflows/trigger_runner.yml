@@ -36,6 +36,11 @@ on:
         required: false
         type: string
         default: ''
+      symbol_run_id:
+        description: 'Run that compiled the reused builds. Needed to deploy desktop builds this run does not compile. Empty uses run_id.'
+        required: false
+        type: string
+        default: ''
       deploy:
         description: 'Deploy (comma-separated list like templates, editors, platforms, web_editor, walledgardens, blazium_games)'
         required: true
@@ -55,7 +60,13 @@ jobs:
       actions: write
     steps:
       - name: Send Repository Dispatch Event
+        env:
+          SYMBOL_RUN_ID: ${{ inputs.symbol_run_id }}
         run: |
+          if [ -n "$SYMBOL_RUN_ID" ] && ! printf '%s' "$SYMBOL_RUN_ID" | grep -qxE '[0-9]{1,20}'; then
+            echo "::error::symbol_run_id must be the number from the address of the run."
+            exit 1
+          fi
           # Convert the comma-separated string inputs into arrays
           build_type=$(printf '%s' '${{ inputs.build_type }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
           build=$(printf '%s' '${{ inputs.build }}' | jq -R -c 'split(",") | map(gsub("^\\s+|\\s+$";"")) | map(select(length > 0))')
@@ -93,6 +104,7 @@ jobs:
               \"build\": $build,
               \"deploy\": $deploy,
               \"deploy_web_editor\": ${{ inputs.deploy_web_editor }},
-              \"run_id\": $run_id_json
+              \"run_id\": $run_id_json,
+              \"symbol_run_id\": \"$SYMBOL_RUN_ID\"
             }
           }"

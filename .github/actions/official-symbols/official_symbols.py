@@ -230,7 +230,9 @@ def unseal(binary, bundles, key, output):
     for identity in identities(binary).values():
         tag = hashlib.sha256(identity.encode()).hexdigest()
         files = list(bundles.rglob(tag + ".cms"))
-        require(files and all(not f.is_symlink() for f in files), "Missing symbol envelope for the shipped binary")
+        require(files, "A shipped binary has no sealed symbols. If this run reused an earlier build, start it again with "
+                "symbol_run_id set to the run that compiled it. If that run is older than 14 days, or the builds come from several runs, use force.")
+        require(all(not f.is_symlink() for f in files), "Unsafe symbol envelope")
         target = output / (tag + ".sym")
         execute(openssl(), "cms", "-decrypt", "-binary", "-inform", "DER",
                 "-in", files[0], "-inkey", key, "-out", target)

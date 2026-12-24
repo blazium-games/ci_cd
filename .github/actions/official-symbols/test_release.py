@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -58,8 +59,12 @@ class ReleaseCheck(unittest.TestCase):
                 symbols.check_file(symbol, digest + "1")
             with self.assertRaises(symbols.ReleaseError):
                 symbols.stage(binary, bundles, cert, converter, root / "removed.pdb")
-            with self.assertRaises(symbols.ReleaseError):
+            with self.assertRaisesRegex(symbols.ReleaseError, "symbol_run_id"):
                 symbols.process_package(binary, root / "missing", key, root / "empty")
+            # Envelopes of a reused build are downloaded one folder deeper.
+            reused = root / "release" / "reused" / "native-symbols-linux"
+            shutil.copytree(bundles, reused)
+            symbols.process_package(binary, root / "release", key, root / "reused-verified")
 
             real = symbols.execute
             uid = str(uuid.uuid4())
