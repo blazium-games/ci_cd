@@ -132,7 +132,7 @@ jobs:
                platform_ok macos "${{ inputs.macos-build }}" &&
                platform_ok linux "${{ inputs.linux-build }}" &&
                platform_ok android "${{ inputs.android-build }}" &&
-               platform_ok web "${{ inputs.web-build }}"; then
+               platform_ok web-editor "${{ inputs.web-build }}"; then
             echo "Requested builds succeeded. Proceeding." >> $GITHUB_STEP_SUMMARY
             echo "proceed=true" >> $GITHUB_OUTPUT
           else
@@ -195,7 +195,7 @@ jobs:
           macos: ${{ steps.platforms.outputs.macos }}
           windows: ${{ steps.platforms.outputs.windows }}
           android: ${{ steps.platforms.outputs.android }}
-          web: ${{ steps.platforms.outputs.web }}
+          web: ${{ steps.platforms.outputs.web_editor }}
 
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # main
