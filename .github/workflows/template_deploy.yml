@@ -367,6 +367,28 @@ jobs:
           input_dir: ${{ github.workspace }}/extracted
           output_dir: ${{ github.workspace }}/templates/mono
 
+      - name: Refuse to publish an incomplete set of templates
+        shell: bash
+        env:
+          TEMPLATES: |
+            ${{ steps.artifacts.outputs.web_new }}
+            ${{ steps.artifacts.outputs.windows_new }}
+            ${{ steps.artifacts.outputs.linux_new }}
+            ${{ steps.artifacts.outputs.macos_new }}
+            ${{ steps.artifacts.outputs.ios_new }}
+            ${{ steps.artifacts.outputs.android_new }}
+          MONO_TEMPLATES: |
+            ${{ steps.artifacts.outputs.windows_mono_new }}
+            ${{ steps.artifacts.outputs.linux_mono_new }}
+            ${{ steps.artifacts.outputs.macos_mono_new }}
+            ${{ steps.artifacts.outputs.ios_mono_new }}
+            ${{ steps.artifacts.outputs.android_mono_new }}
+        run: |
+          set -euo pipefail
+          # The screensaver and live wallpaper templates are optional, see the check above.
+          grep -vE '\.(screensaver|livewallpaper)\.exe$' <<< "$TEMPLATES" | bash .github/scripts/check_files_exist.sh templates
+          bash .github/scripts/check_files_exist.sh templates/mono <<< "$MONO_TEMPLATES"
+
       - name: Bundle verified crash_reporter (0.1.13+) into desktop templates
         if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true'
         shell: bash
@@ -648,6 +670,7 @@ jobs:
           SECRET: ${{ secrets.DO_SECRET_KEY }}
           SPACE_PATH: /${{ inputs.external_status }}/${{ inputs.new_version }}/
         run: |
+          set -euo pipefail
           CDN_DIR="${GITHUB_WORKSPACE}/templates_cdn"
           putS3() {
             local path=$1
@@ -659,7 +682,7 @@ jobs:
             local storage_type="x-amz-storage-class:STANDARD"
             local string="PUT\n\n$content_type\n$date\n$acl\n$storage_type\n/$SPACE$space_path$file"
             local signature=$(echo -en "${string}" | openssl sha1 -hmac "${SECRET}" -binary | base64)
-            curl -s -X PUT -T "$path/$file" \
+            curl -fsS --retry 5 --retry-all-errors -X PUT -T "$path/$file" \
               -H "Host: $SPACE.${REGION}.digitaloceanspaces.com" \
               -H "Date: $date" \
               -H "Content-Type: $content_type" \
@@ -814,7 +837,6 @@ jobs:
           directory: ${{ github.workspace }}/export
 
       - name: Upload Template Release Assets
-        continue-on-error: ${{ github.event.client_payload.run_id != '' }}
         id: template-upload
         uses: ./.github/actions/upload-github-release
         with:

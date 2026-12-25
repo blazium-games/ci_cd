@@ -166,7 +166,6 @@ jobs:
           out_dir: ${{ inputs.external_status }}/${{ inputs.new_version }}
 
       - name: Create GitHub Release
-        continue-on-error: ${{ github.event.client_payload.run_id != '' }}
         id: createRelease
         uses: ./.github/actions/create-github-release
         with:
@@ -381,7 +380,7 @@ jobs:
       external_status: ${{ inputs.external_status }}
       engine_reference: ${{ inputs.engine_reference }}
       godot_line: ${{ inputs.godot_line }}
-      include_editors: ${{ needs.editor-deploy.result != 'skipped' || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates') && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'editors'))) }}
-      include_templates: ${{ needs.template-deploy.result != 'skipped' || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates') && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'templates'))) }}
+      include_editors: ${{ needs.editor-deploy.result != 'skipped' || ((github.event.client_payload.run_id || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates'))) && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'editors'))) }}
+      include_templates: ${{ needs.template-deploy.result != 'skipped' || ((github.event.client_payload.run_id || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates'))) && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'templates'))) }}
       include_hub: true
 

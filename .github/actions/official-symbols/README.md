@@ -8,7 +8,7 @@ Use this action for the Editor, desktop export templates and the runtime used to
 2. Grant the publisher only the existing project deploy key. Use a trusted release ref and runner. The build job uses the public certificate and has no need for the private key.
 3. Run the desktop matrix from a clean build. A prior build cached without sealed symbols cannot be published. Rebuild it. The native converter is pinned to Mozilla dump_syms 2.3.9 with per-platform digest checks.
 4. Check the final binaries after signing and packaging. The release gate reads the CodeView identifier and age, GNU build ID or each Mach-O slice UUID independently. Only a matching encrypted payload with function names and line data can pass.
-5. Upload through `chauffeur symbols` using the existing registered build UID. The uploader compares the receipt's build UID, row count, debug IDs and SHA-256 checksums with the verified input. Do not print receipts or failed processor output to public logs.
+5. Upload through `chauffeur symbols` using the existing registered build UID. The uploader compares the receipt's build UID, row count, debug IDs and SHA-256 checksums with the verified input. Do not print receipts or failed processor output to public logs. If chauffeur fails, only its own error message is shown, without keys, IDs and paths.
 6. For manual recovery, select the original build workflow run with matching encrypted artifacts. Missing or stale artifacts require a rebuild. Keep recovery runs and their deployment credentials restricted to authorized maintainers.
 
 ## Retention
