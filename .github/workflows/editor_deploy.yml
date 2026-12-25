@@ -262,6 +262,7 @@ jobs:
             *.exp
             *.lib
             .web_zip/
+            GodotSharp/Tools/GodotTools.OpenVisualStudio.exe
 
       # Sign Windows .exe trees with SSL.com, merge the signed outputs back, then verify before zip.
       - name: Verify Windows editor folders exist
@@ -407,13 +408,14 @@ jobs:
           for base in windows-editor-mono-64bit windows-editor-64bit windows-editor-mono-32bit windows-editor-32bit windows-editor-arm64 windows-editor-mono-arm64; do
             while IFS= read -r -d '' f; do
               COUNT=$((COUNT+1))
-              SIG=$(mktemp)
+              # osslsigncode refuses to write to a file that already exists.
+              SIG="$(mktemp -d)/signature"
               if ! osslsigncode extract-signature -in "$f" -out "$SIG" >/dev/null 2>&1 \
-                 || ! openssl pkcs7 -inform DER -in "$SIG" -print_certs 2>/dev/null | grep -q "Divine Games"; then
+                 || ! openssl pkcs7 -inform DER -in "$SIG" -print_certs 2>/dev/null | grep "Divine Games" >/dev/null; then
                 echo "::error::Not signed by Divine Games: ${f#$INPUT_DIR/}"
                 BAD=$((BAD+1))
               fi
-              rm -f "$SIG"
+              rm -rf "$(dirname "$SIG")"
             done < <(find "${INPUT_DIR}/${base}-${SUFFIX}" -type f -iname '*.exe' -print0)
           done
           echo "Checked ${COUNT} Windows executables, ${BAD} unsigned." >> $GITHUB_STEP_SUMMARY
