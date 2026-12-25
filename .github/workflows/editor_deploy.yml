@@ -398,27 +398,7 @@ jobs:
       - name: Verify Windows editor signatures
         if: steps.platforms.outputs.windows == 'true'
         shell: bash
-        run: |
-          set -euo pipefail
-          command -v osslsigncode >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode; }
-          INPUT_DIR="${GITHUB_WORKSPACE}/extracted"
-          SUFFIX="${{ inputs.external_status }}"
-          BAD=0; COUNT=0
-          for base in windows-editor-mono-64bit windows-editor-64bit windows-editor-mono-32bit windows-editor-32bit windows-editor-arm64 windows-editor-mono-arm64; do
-            while IFS= read -r -d '' f; do
-              COUNT=$((COUNT+1))
-              SIG=$(mktemp)
-              if ! osslsigncode extract-signature -in "$f" -out "$SIG" >/dev/null 2>&1 \
-                 || ! openssl pkcs7 -inform DER -in "$SIG" -print_certs 2>/dev/null | grep -q "Divine Games"; then
-                echo "::error::Not signed by Divine Games: ${f#$INPUT_DIR/}"
-                BAD=$((BAD+1))
-              fi
-              rm -f "$SIG"
-            done < <(find "${INPUT_DIR}/${base}-${SUFFIX}" -type f -iname '*.exe' -print0)
-          done
-          echo "Checked ${COUNT} Windows executables, ${BAD} unsigned." >> $GITHUB_STEP_SUMMARY
-          [ "$COUNT" -gt 0 ] || { echo "::error::No Windows executables found to verify"; exit 1; }
-          [ "$BAD" -eq 0 ]
+        run: bash .github/scripts/verify_windows_editor_signatures.sh "${GITHUB_WORKSPACE}/extracted" "${{ inputs.external_status }}"
 
       - name: Fetch sealed symbols for desktop release checks
         if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true' || steps.platforms.outputs.macos == 'true'
