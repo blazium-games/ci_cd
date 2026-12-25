@@ -263,6 +263,9 @@ jobs:
             *.lib
             .web_zip/
             GodotSharp/Tools/GodotTools.OpenVisualStudio.exe
+            *.debugsymbols
+            *.dSYM/
+            *.sym
 
       # Sign Windows .exe trees with SSL.com, merge the signed outputs back, then verify before zip.
       - name: Verify Windows editor folders exist
@@ -458,6 +461,12 @@ jobs:
           input_dir: ${{ github.workspace }}/extracted
           output_dir: ${{ github.workspace }}/editors
 
+      - name: Refuse to publish an incomplete set of editors
+        shell: bash
+        env:
+          FILES: ${{ steps.artifacts.outputs.github_files }}
+        run: bash .github/scripts/check_files_exist.sh <<< "$FILES"
+
       - name: Generate Checksums for Editors
         uses: ./.github/actions/checksum-txt-generator
         with:
@@ -563,7 +572,6 @@ jobs:
           butler_credentials: ${{ secrets.BUTLER_CREDENTIALS }}
 
       - name: Upload assets to GitHub release
-        continue-on-error: ${{ github.event.client_payload.run_id != '' }}
         uses: ./.github/actions/upload-github-release
         with:
           GITHUB_TOKEN: ${{ secrets.PRIVATE_GITHUB_PAT }}

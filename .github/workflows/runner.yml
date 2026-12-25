@@ -133,6 +133,22 @@ jobs:
         with:
           file_path: ${{ github.workspace }}/changelog.json
 
+      - name: Refuse a reused run that belongs to another commit or version
+        if: github.event.client_payload.run_id
+        shell: bash
+        env:
+          CEREBRO_URL: ${{ secrets.CEREBRO_URL }}
+          CEREBRO_AUTH: ${{ secrets.BLAZIUM_AUTH }}
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+          BUILD_SHA: ${{ steps.get_sha.outputs.sha }}
+          VERSION: ${{ steps.new_version.outputs.version_string }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]{1,20}$ ]] || { echo "::error::run_id must be the number from the address of the run."; exit 1; }
+          curl -fsS --retry 5 --retry-all-errors --max-time 60 -H "BLAZIUM_AUTH: $CEREBRO_AUTH" \
+            -o "$RUNNER_TEMP/reused.json" "$CEREBRO_URL/api/v1/enginebuilds/$RUN_ID"
+          python3 .github/scripts/check_reused_run.py "$RUNNER_TEMP/reused.json"
+
       - name: Resolve engine line
         id: line
         uses: ./.github/actions/resolve-engine-line

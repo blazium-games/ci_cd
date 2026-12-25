@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Run the checks between the build and the public upload, taken from the workflow files."""
+from __future__ import annotations
+
+import glob
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from check_reused_run import problem
+from test_macos_templates_only import OTHERS, ROOT, action, load
+
+SHA = "a" * 40
+SIGNABLE = sorted(glob.glob("/opt/hostedtoolcache/Python/*/x64/lib/python3*/site-packages/pip/_vendor/distlib/t64.exe"))
+
+
+def step(path, job, name):
+    return next(s for s in load(path)["jobs"][job]["steps"] if s.get("name") == name)
+
+
+def run(script, folder, **env):
+    return subprocess.run([shutil.which("bash"), "-c", script], cwd=folder, capture_output=True, text=True,
+                          env={**os.environ, "GITHUB_STEP_SUMMARY": os.devnull if os.name != "nt" else "/dev/null", **env})
+
+
+class ReleaseSteps(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        shutil.copytree(ROOT / "scripts", self.dir / ".github/scripts", ignore=shutil.ignore_patterns("__pycache__"))
+
+    def put(self, *names):
+        for name in names:
+            file = self.dir / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("x")
+
+    def templates(self):
+        values = {k: "true" for k in ("LINUX", "WINDOWS", "WEB", "MACOS", "IOS", "ANDROID")}
+        return action("resolve-template-artifacts", SUFFIX="release", **values)
+
+    def test_arm64_names_follow_the_llvm_build(self):
+        builds = (ROOT / "workflows/windows_builds.yml").read_text(encoding="utf-8")
+        for line in re.findall(r"arch=arm64.*", builds):
+            self.assertIn("use_llvm=yes", line)
+        editors = action("resolve-editor-artifacts", SUFFIX="release", BASE_NAME="E", EDITORS_DIR="e", WINDOWS="true")
+        templates = self.templates()
+        old = editors["rename_old"] + templates["windows_old"] + templates["windows_mono_old"]
+        arm = [n for n in old.split() if "arm64" in n]
+        self.assertEqual(len(arm), 12)
+        for name in arm:
+            self.assertRegex(name, r"\.arm64\.llvm(\.mono)?(\.console)?\.exe$")
+
+    def test_a_missing_template_stops_the_release(self):
+        lists = self.templates()
+        found = step("workflows/template_deploy.yml", "deploy-templates", "Refuse to publish an incomplete set of templates")
+        env = {k: re.sub(r"\$\{\{ steps\.artifacts\.outputs\.(\w+) \}\}", lambda m: lists[m[1]], v) for k, v in found["env"].items()}
+        for name, folder in (("TEMPLATES", "templates"), ("MONO_TEMPLATES", "templates/mono")):
+            names = [n for n in env[name].split() if "screensaver" not in n and "livewallpaper" not in n]
+            self.assertIn("windows_release_arm64.exe", names)
+            self.assertIn("macos.zip", names)
+            self.put(*(f"{folder}/{n}" for n in names))
+        result = run(found["run"], self.dir, **env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for lost in ("templates/web_release.zip", "templates/mono/windows_debug_arm64.exe"):
+            with self.subTest(lost=lost):
+                (self.dir / lost).unlink()
+                result = run(found["run"], self.dir, **env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing from the release: " + Path(lost).name, result.stdout)
+                self.put(lost)
+
+    def test_a_missing_editor_stops_the_release(self):
+        found = step("workflows/editor_deploy.yml", "deploy-editors", "Refuse to publish an incomplete set of editors")
+        self.put("e/a.zip", "e/b.zip")
+        self.assertEqual(run(found["run"], self.dir, FILES="e/a.zip\ne/b.zip\n").returncode, 0)
+        self.assertNotEqual(run(found["run"], self.dir, FILES="e/a.zip\ne/c.zip\n").returncode, 0)
+
+    def test_a_failed_public_upload_is_never_ignored(self):
+        for path in ("editor_deploy.yml", "template_deploy.yml", "deploy_all.yml"):
+            self.assertNotIn("continue-on-error: ${{", (ROOT / "workflows" / path).read_text(encoding="utf-8"))
+
+    def test_storefront_of_a_reused_run_keeps_the_templates(self):
+        job = load("workflows/deploy_all.yml")["jobs"]["blazium-games-deploy"]["with"]
+        for deploy, run_id, editors, templates, expected in (
+            (["editors", "blazium_games"], "1", "success", "skipped", (True, True)),
+            (["editors", "blazium_games"], "", "success", "skipped", (True, False)),
+            (["templates", "editors", "blazium_games"], "", "success", "success", (True, True)),
+            (["blazium_games"], "1", "skipped", "skipped", (True, True)),
+        ):
+            with self.subTest(deploy=deploy, run_id=run_id):
+                got = []
+                for key in ("include_editors", "include_templates"):
+                    expr = job[key].replace("${{", "").replace("}}", "")
+                    expr = re.sub(r"github\.event\.client_payload\.(\w+)", r"payload['\1']", expr)
+                    expr = expr.replace("needs.editor-deploy.result", "editors").replace("needs.template-deploy.result", "templates")
+                    expr = re.sub(r"!(?!=)", " not ", expr).replace("&&", " and ").replace("||", " or ")
+                    scope = {"payload": {"deploy": deploy, "run_id": run_id, "build_type": ["templates", "editors"]},
+                             "contains": lambda items, item: item in items, "editors": editors, "templates": templates}
+                    got.append(bool(eval(expr, {"__builtins__": {}}, scope)))
+                self.assertEqual(tuple(got), expected)
+
+    def test_a_reused_run_must_match_commit_and_version(self):
+        build = {"completed_at": "now", "build_sha": SHA, "version": "0.9.125"}
+        file = {"completed_at": "now", "build_sha": "", "version": "0.9.125.release"}
+        self.assertIsNone(problem([build, file], "1", SHA, "0.9.125"))
+        self.assertIsNone(problem([file], "1", SHA, "0.9.125"))
+        self.assertIn("branch is now at", problem([build], "1", "b" * 40, "0.9.126"))
+        self.assertIn("publish it as 0.9.126", problem([build], "1", SHA, "0.9.126"))
+        self.assertIn("no completed builds", problem([{**build, "completed_at": None}], "1", SHA, "0.9.125"))
+
+    @unittest.skipUnless(SIGNABLE and shutil.which("osslsigncode"), "needs osslsigncode and a Windows program")
+    def test_signatures(self):
+        def sign(name, target):
+            key, cert = self.dir / "k.pem", self.dir / "c.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert,
+                            "-days", "1", "-subj", f"/O={name}/CN={name}"], check=True, capture_output=True)
+            target.unlink(missing_ok=True)
+            subprocess.run(["osslsigncode", "sign", "-certs", cert, "-key", key, "-in", SIGNABLE[0], "-out", target],
+                           check=True, capture_output=True)
+
+        files = []
+        for base in ("mono-64bit", "64bit", "mono-32bit", "32bit", "arm64", "mono-arm64"):
+            files.append(self.dir / f"extracted/windows-editor-{base}-release/editor.exe")
+            files[-1].parent.mkdir(parents=True)
+            sign("Divine Games LLC", files[-1])
+        script = step("workflows/editor_deploy.yml", "deploy-editors", "Verify Windows editor signatures")["run"]
+        script = script.replace("${{ inputs.external_status }}", "release")
+        env = {"GITHUB_WORKSPACE": str(self.dir)}
+        result = run(script, self.dir, **env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        sign("Somebody Else", files[0])
+        self.assertNotEqual(run(script, self.dir, **env).returncode, 0)
+        shutil.copy(SIGNABLE[0], files[0])
+        self.assertNotEqual(run(script, self.dir, **env).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
