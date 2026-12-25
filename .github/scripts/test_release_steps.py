@@ -164,5 +164,34 @@ class ReleaseSteps(unittest.TestCase):
         self.assertNotEqual(run(script, self.dir, **env).returncode, 0)
 
 
+class WebEditorOnly(unittest.TestCase):
+    def jobs_that_run(self, deploy):
+        """Follow the job conditions of deploy_all.yml. Every job that runs succeeds."""
+        results = {}
+        for name, job in load("workflows/deploy_all.yml")["jobs"].items():
+            needs = job.get("needs", [])
+            expr = " ".join(str(job.get("if", "true")).split())
+            waits = all(results[need] == "success" for need in ([needs] if isinstance(needs, str) else needs))
+            expr = expr.replace("github.event.client_payload.deploy_web_editor == true", "False")
+            expr = expr.replace("github.event.client_payload.deploy", "deploy")
+            expr = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m[1]]), expr)
+            expr = re.sub(r"needs\.[\w-]+\.outputs\.deployed", "'true'", expr)
+            expr = re.sub(r"github\.event\.client_payload\.(\w+)", "''", expr)
+            expr = re.sub(r"!(?!=)", " not ", expr).replace("&&", " and ").replace("||", " or ").replace("true", "True").replace("'True'", "'true'")
+            scope = {"deploy": deploy, "contains": lambda items, item: item in items, "join": lambda items, by: by.join(items),
+                     "always": lambda: True, "cancelled": lambda: False}
+            runs = eval(expr, {"__builtins__": {}}, scope) and (waits or "always()" in expr)
+            results[name] = "success" if runs else "skipped"
+        return {name for name, result in results.items() if result == "success"}
+
+    def test_publishes_nothing_else(self):
+        self.assertEqual(self.jobs_that_run(["web_editor"]), {"web-editor-deploy"})
+
+    def test_a_release_still_has_its_changelog(self):
+        release = self.jobs_that_run(["templates", "editors", "web_editor"])
+        self.assertLessEqual({"changelog-deploy", "update-version", "web-editor-deploy"}, release)
+        self.assertNotIn("web-editor-deploy", self.jobs_that_run(["templates", "editors"]))
+
+
 if __name__ == "__main__":
     unittest.main()
