@@ -81,6 +81,8 @@ jobs:
 
   changelog-deploy:
     name: Changelog Generation
+    # A run that only publishes the web editor belongs to a version that is out already.
+    if: join(github.event.client_payload.deploy, ',') != 'web_editor'
     runs-on: ubuntu-latest
     outputs:
       release_url: ${{ steps.createRelease.outputs.upload_url }}
@@ -268,7 +270,8 @@ jobs:
       always() &&
       !cancelled() &&
       (contains(github.event.client_payload.deploy, 'web_editor') || github.event.client_payload.deploy_web_editor == true) &&
-      needs.changelog-deploy.result == 'success' &&
+      needs.changelog-deploy.result != 'failure' &&
+      needs.changelog-deploy.result != 'cancelled' &&
       needs.update-version.result != 'failure' &&
       needs.update-version.result != 'cancelled' &&
       needs.editor-deploy.result != 'failure' &&
