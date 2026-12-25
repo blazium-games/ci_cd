@@ -378,6 +378,10 @@ jobs:
           ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=linuxbsd
 
 
+      - name: Check that the stack is not executable
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: python3 .github/scripts/check_executable_stack.py bin
+
       - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/official-symbols
@@ -776,6 +780,10 @@ jobs:
           sconsflags: ${{ env.SCONSFLAGS }} ${{ matrix.config.sconsflags }} ${{ env.DEBUG_SCONSFLAGS }} linkflags=-Wl,--build-id=sha1
           platform: linuxbsd
           target: ${{ matrix.config.target }}
+
+      - name: Check that the stack is not executable
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: python3 .github/scripts/check_executable_stack.py bin
 
       - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
