@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from check_reused_run import problem
-from test_macos_templates_only import OTHERS, ROOT, action, load
+from test_macos_templates_only import OTHERS, ROOT, action, condition, load, run_script
 
 SHA = "a" * 40
 SIGNABLE = sorted(glob.glob("/opt/hostedtoolcache/Python/*/x64/lib/python3*/site-packages/pip/_vendor/distlib/t64.exe"))
@@ -186,6 +186,36 @@ class WebEditorOnly(unittest.TestCase):
 
     def test_publishes_nothing_else(self):
         self.assertEqual(self.jobs_that_run(["web_editor"]), {"web-editor-deploy"})
+
+    def test_is_only_built_and_shipped_on_request(self):
+        everything = OTHERS + ["macos"]
+        for build, wanted in ((everything, False), (everything + ["web-editor"], True)):
+            for run_id in ("", "123"):
+                with self.subTest(build=build, run_id=run_id):
+                    self.assertEqual(condition("workflows/web_builds.yml", "editor-check", build), wanted)
+                    self.assertTrue(condition("workflows/runner.yml", "web-build", build))
+                    platforms = action("resolve-deploy-platforms", BUILD=",".join(build), RUN_ID=run_id)
+                    source = step("workflows/editor_deploy.yml", "deploy-editors", "Resolve editor artifact names")["with"]["web"]
+                    ships = platforms[re.search(r"outputs\.(\w+)", source)[1]]
+                    names = action("resolve-editor-artifacts", SUFFIX="release", BASE_NAME="E", EDITORS_DIR="e", LINUX="true", WEB=ships)
+                    self.assertEqual("web-editor-release" in names["names"].split(), wanted)
+                    self.assertEqual("e/E_web.zip" in names["upload_files"].split(), wanted)
+                    self.assertEqual(platforms["web"], "true")
+        # These jobs start only after editor-check ran.
+        jobs = load("workflows/web_builds.yml")["jobs"]
+        for name, needs in (("build-editors", "editor-check"), ("build-editors-prod", "editor-check"),
+                            ("editor-success", "build-editors"), ("editor-success-prod", "build-editors-prod")):
+            self.assertEqual(jobs[name]["needs"], needs)
+            self.assertNotIn("always()", str(jobs[name].get("if", "")))
+
+    def test_editors_without_web_editor_do_not_wait_for_the_web_build(self):
+        script = step("workflows/editor_deploy.yml", "do-we-deploy-lol", "Are we Deploying?")["run"]
+        for build, proceed in ((OTHERS, "true"), (OTHERS + ["web-editor"], "false")):
+            text = script.replace("${{ join(github.event.client_payload.build, ',') }}", ",".join(build))
+            text = text.replace("${{ inputs.web-build }}", "skipped")
+            text = re.sub(r"\$\{\{ inputs\.[\w-]+ \}\}", "success", text)
+            text = re.sub(r"\$\{\{.*?\}\}", "", text)
+            self.assertIn(f"proceed={proceed}\n", run_script(text, {}))
 
     def test_a_release_still_has_its_changelog(self):
         release = self.jobs_that_run(["templates", "editors", "web_editor"])

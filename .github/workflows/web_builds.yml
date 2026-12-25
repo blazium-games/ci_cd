@@ -59,7 +59,8 @@ jobs:
 
   editor-check:
     name: Checking Editor build.sha
-    if: contains(github.event.client_payload.build_type, 'editors')
+    # Nobody hosts the web editor at the moment. Add web-editor to the build list to compile it again.
+    if: contains(github.event.client_payload.build_type, 'editors') && contains(github.event.client_payload.build, 'web-editor')
     runs-on: ubuntu-latest
     outputs:
       compile: ${{ steps.compile.outputs.should_compile }}

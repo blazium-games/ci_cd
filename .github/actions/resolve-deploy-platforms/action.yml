@@ -30,6 +30,9 @@ outputs:
   web:
     description: Whether Web artifacts are in this deploy
     value: ${{ steps.resolve.outputs.web }}
+  web_editor:
+    description: Whether the web editor is in this deploy. Only when the build list names web-editor.
+    value: ${{ steps.resolve.outputs.web_editor }}
   ios:
     description: Whether iOS artifacts are in this deploy
     value: ${{ steps.resolve.outputs.ios }}
@@ -74,6 +77,11 @@ runs:
         WINDOWS=$(include windows)
         ANDROID=$(include android)
         WEB=$(include web)
+        # A run can only reuse the web editor if it was compiled, so run_id alone is not enough.
+        WEB_EDITOR=false
+        if requested web-editor; then
+          WEB_EDITOR=true
+        fi
         IOS=$(include ios)
 
         echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
@@ -82,8 +90,9 @@ runs:
         echo "windows=$WINDOWS" >> "$GITHUB_OUTPUT"
         echo "android=$ANDROID" >> "$GITHUB_OUTPUT"
         echo "web=$WEB" >> "$GITHUB_OUTPUT"
+        echo "web_editor=$WEB_EDITOR" >> "$GITHUB_OUTPUT"
         echo "ios=$IOS" >> "$GITHUB_OUTPUT"
 
         echo "### Resolved deploy platforms" >> "$GITHUB_STEP_SUMMARY"
         echo "run_id=${RUN_ID:-<empty>} build=$BUILD" >> "$GITHUB_STEP_SUMMARY"
-        echo "linux=$LINUX macos=$MACOS macos_templates=$MACOS_TEMPLATES windows=$WINDOWS android=$ANDROID web=$WEB ios=$IOS" >> "$GITHUB_STEP_SUMMARY"
+        echo "linux=$LINUX macos=$MACOS macos_templates=$MACOS_TEMPLATES windows=$WINDOWS android=$ANDROID web=$WEB web_editor=$WEB_EDITOR ios=$IOS" >> "$GITHUB_STEP_SUMMARY"
