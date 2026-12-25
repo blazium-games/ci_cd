@@ -403,7 +403,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/web-check"
-          "$RUNNER_TEMP/web-check/bin/pip" install -q playwright==1.59.0
+          "$RUNNER_TEMP/web-check/bin/pip" install -q playwright==1.66.1
           "$RUNNER_TEMP/web-check/bin/playwright" install --with-deps chromium
           mapfile -t NAMES < <(grep . <<< "$WEB_TEMPLATES")
           "$RUNNER_TEMP/web-check/bin/python" .github/scripts/check_web_templates.py templates "${NAMES[@]}"
