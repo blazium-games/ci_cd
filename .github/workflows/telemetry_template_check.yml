@@ -1,18 +1,13 @@
 name: Template telemetry size and startup
 
 on:
+  # Three long builds. They use only these files. The release workflows and this file are checked by
+  # telemetry_flags_check.yml. After a change to this file, start it by hand.
   pull_request:
     paths:
-      - ".github/workflows/telemetry_template_check.yml"
       - ".github/actions/godot-build/action.yml"
       - "tools/telemetry_template_check.py"
       - "tools/template_smoke/**"
-      - ".github/workflows/windows_builds.yml"
-      - ".github/workflows/linux_builds.yml"
-      - ".github/workflows/web_builds.yml"
-      - ".github/workflows/macos_builds.yml"
-      - ".github/workflows/android_builds.yml"
-      - ".github/workflows/ios_builds.yml"
   workflow_dispatch:
 
 permissions:
@@ -23,19 +18,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  assert-flags:
-    name: Assert template module flags
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - run: python tools/telemetry_template_check.py --assert-flags
-
   compare:
     name: Compare ${{ matrix.platform }} templates
     strategy:

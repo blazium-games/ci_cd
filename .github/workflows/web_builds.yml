@@ -532,6 +532,17 @@ jobs:
             target: template_debug
             sconsflags: threads=no dlink_enabled=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
 
+          # WeChat, Douyin and TikTok exports need this template. Their hosts allow no threads, SIMD or eval.
+          - name: Mini-game host template (target=template_release, blazium_host=yes)
+            cache-name: web-host-template
+            target: template_release
+            sconsflags: threads=no blazium_host=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+
+          - name: Mini-game host template (target=template_debug, blazium_host=yes)
+            cache-name: web-host-debug-template
+            target: template_debug
+            sconsflags: threads=no blazium_host=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+
     steps:
       - name: Checkout CI actions
         if: ${{ !matrix.skip }}
@@ -735,6 +746,17 @@ jobs:
             cache-name: web-nothreads-dlink-debug-template
             target: template_debug
             sconsflags: threads=no dlink_enabled=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+
+          # WeChat, Douyin and TikTok exports need this template. Their hosts allow no threads, SIMD or eval.
+          - name: Mini-game host template (target=template_release, blazium_host=yes)
+            cache-name: web-host-template
+            target: template_release
+            sconsflags: threads=no blazium_host=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+
+          - name: Mini-game host template (target=template_debug, blazium_host=yes)
+            cache-name: web-host-debug-template
+            target: template_debug
+            sconsflags: threads=no blazium_host=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
 
     steps:
       - name: Checkout CI actions

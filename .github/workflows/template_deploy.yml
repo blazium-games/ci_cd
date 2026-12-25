@@ -408,6 +408,11 @@ jobs:
           mapfile -t NAMES < <(grep . <<< "$WEB_TEMPLATES")
           "$RUNNER_TEMP/web-check/bin/python" .github/scripts/check_web_templates.py templates "${NAMES[@]}"
 
+      - name: Check that Google Play accepts the Android templates
+        if: steps.platforms.outputs.android == 'true'
+        shell: bash
+        run: python3 .github/scripts/check_android_templates.py templates templates/mono
+
       - name: Bundle verified crash_reporter (0.1.13+) into desktop templates
         if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true'
         shell: bash
@@ -602,7 +607,7 @@ jobs:
 
           infer_platform() {
             case "$1" in
-              web_*) echo web ;;
+              web_*|blazium_host_*) echo web ;;
               linux_*) echo linux ;;
               windows_*) echo windows ;;
               macos*) echo macos ;;
@@ -614,7 +619,7 @@ jobs:
 
           infer_arch() {
             case "$1" in
-              web_*) echo wasm32 ;;
+              web_*|blazium_host_*) echo wasm32 ;;
               *x86_64*) echo x86_64 ;;
               *x86_32*) echo x86_32 ;;
               *arm64*) echo arm64 ;;

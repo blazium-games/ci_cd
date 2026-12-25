@@ -83,7 +83,21 @@ class ReleaseSteps(unittest.TestCase):
         published = [i for i, s in enumerate(steps) if re.search(r"do-spaces-action|upload-", s.get("uses", ""))]
         self.assertTrue(published)
         self.assertLess(check, min(published))
-        self.assertEqual(len(self.templates()["web_new"].split()), 8)
+        web = self.templates()["web_new"].split()
+        self.assertEqual(len(web), 10)
+        self.assertLessEqual({"blazium_host_release.zip", "blazium_host_debug.zip"}, set(web))
+
+    def test_every_web_template_is_built_in_both_channels(self):
+        jobs = load("workflows/web_builds.yml")["jobs"]
+        wanted = {n.removesuffix("-release") for n in self.templates()["web_names"].split()}
+        for job in ("build-templates", "build-templates-prod"):
+            self.assertEqual({m["cache-name"] for m in jobs[job]["strategy"]["matrix"]["include"]}, wanted)
+
+    def test_android_templates_are_checked_before_anything_is_published(self):
+        steps = load("workflows/template_deploy.yml")["jobs"]["deploy-templates"]["steps"]
+        check = [s.get("name", "") for s in steps].index("Check that Google Play accepts the Android templates")
+        self.assertNotIn("continue-on-error", steps[check])
+        self.assertLess(check, min(i for i, s in enumerate(steps) if re.search(r"do-spaces-action|upload-", s.get("uses", ""))))
 
     def test_a_missing_editor_stops_the_release(self):
         found = step("workflows/editor_deploy.yml", "deploy-editors", "Refuse to publish an incomplete set of editors")

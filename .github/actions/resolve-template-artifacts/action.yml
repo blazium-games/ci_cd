@@ -210,6 +210,8 @@ runs:
           add_name "web-nothreads-dlink-template-${SUFFIX}"
           add_name "web-dlink-debug-template-${SUFFIX}"
           add_name "web-nothreads-dlink-debug-template-${SUFFIX}"
+          add_name "web-host-template-${SUFFIX}"
+          add_name "web-host-debug-template-${SUFFIX}"
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-template-${SUFFIX}" "blazium.web.template_release.wasm32.zip" "web_release.zip"
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-debug-template-${SUFFIX}" "blazium.web.template_debug.wasm32.zip" "web_debug.zip"
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-nothreads-template-${SUFFIX}" "blazium.web.template_release.wasm32.nothreads.zip" "web_nothreads_release.zip"
@@ -218,6 +220,8 @@ runs:
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-dlink-debug-template-${SUFFIX}" "blazium.web.template_debug.wasm32.dlink.zip" "web_dlink_debug.zip"
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-nothreads-dlink-template-${SUFFIX}" "blazium.web.template_release.wasm32.nothreads.dlink.zip" "web_dlink_nothreads_release.zip"
           add3 WEB_NAMES WEB_OLD WEB_NEW "web-nothreads-dlink-debug-template-${SUFFIX}" "blazium.web.template_debug.wasm32.nothreads.dlink.zip" "web_dlink_nothreads_debug.zip"
+          add3 WEB_NAMES WEB_OLD WEB_NEW "web-host-template-${SUFFIX}" "blazium_host_release.zip" "blazium_host_release.zip"
+          add3 WEB_NAMES WEB_OLD WEB_NEW "web-host-debug-template-${SUFFIX}" "blazium_host_debug.zip" "blazium_host_debug.zip"
         fi
 
         if [ "$MACOS" = "true" ]; then
