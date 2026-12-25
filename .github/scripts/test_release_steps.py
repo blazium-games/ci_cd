@@ -75,6 +75,16 @@ class ReleaseSteps(unittest.TestCase):
                 self.assertIn("Missing from the release: " + Path(lost).name, result.stdout)
                 self.put(lost)
 
+    def test_web_templates_start_a_game_before_anything_is_published(self):
+        steps = load("workflows/template_deploy.yml")["jobs"]["deploy-templates"]["steps"]
+        names = [s.get("name", "") for s in steps]
+        check = names.index("Start a game with every Web template")
+        self.assertNotIn("continue-on-error", steps[check])
+        published = [i for i, s in enumerate(steps) if re.search(r"do-spaces-action|upload-", s.get("uses", ""))]
+        self.assertTrue(published)
+        self.assertLess(check, min(published))
+        self.assertEqual(len(self.templates()["web_new"].split()), 8)
+
     def test_a_missing_editor_stops_the_release(self):
         found = step("workflows/editor_deploy.yml", "deploy-editors", "Refuse to publish an incomplete set of editors")
         self.put("e/a.zip", "e/b.zip")

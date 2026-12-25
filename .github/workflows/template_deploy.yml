@@ -389,6 +389,25 @@ jobs:
           grep -vE '\.(screensaver|livewallpaper)\.exe$' <<< "$TEMPLATES" | bash .github/scripts/check_files_exist.sh templates
           bash .github/scripts/check_files_exist.sh templates/mono <<< "$MONO_TEMPLATES"
 
+      - name: Set up Python for the Web start check
+        if: steps.platforms.outputs.web == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Start a game with every Web template
+        if: steps.platforms.outputs.web == 'true'
+        shell: bash
+        env:
+          WEB_TEMPLATES: ${{ steps.artifacts.outputs.web_new }}
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/web-check"
+          "$RUNNER_TEMP/web-check/bin/pip" install -q playwright==1.59.0
+          "$RUNNER_TEMP/web-check/bin/playwright" install --with-deps chromium
+          mapfile -t NAMES < <(grep . <<< "$WEB_TEMPLATES")
+          "$RUNNER_TEMP/web-check/bin/python" .github/scripts/check_web_templates.py templates "${NAMES[@]}"
+
       - name: Bundle verified crash_reporter (0.1.13+) into desktop templates
         if: steps.platforms.outputs.windows == 'true' || steps.platforms.outputs.linux == 'true'
         shell: bash
