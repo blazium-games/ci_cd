@@ -279,6 +279,23 @@ jobs:
       engine_reference: ${{ needs.get-latest-sha.outputs.engine_reference }}
       godot_line: ${{ needs.get-latest-sha.outputs.godot_line }}
 
+  visionos-build:
+    name: 🕶️ visionOS
+    needs: [get-latest-sha, static-checks]
+    if: contains(github.event.client_payload.build, 'visionos') && !github.event.client_payload.run_id
+    uses: ./.github/workflows/visionos_builds.yml
+    secrets: inherit
+    with:
+      build_sha: ${{ needs.get-latest-sha.outputs.build_sha }}
+      runner_id: ${{ github.event.client_payload.run_id || github.run_id }}
+      new_major: ${{ needs.get-latest-sha.outputs.major }}
+      new_minor: ${{ needs.get-latest-sha.outputs.minor }}
+      new_patch: ${{ needs.get-latest-sha.outputs.patch }}
+      new_version: ${{ needs.get-latest-sha.outputs.version_string }}
+      external_status: ${{ needs.get-latest-sha.outputs.external_status }}
+      engine_reference: ${{ needs.get-latest-sha.outputs.engine_reference }}
+      godot_line: ${{ needs.get-latest-sha.outputs.godot_line }}
+
   linux-build:
     name: 🐧 Linux
     needs: [monoglue-build, get-latest-sha]
@@ -350,7 +367,7 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [monoglue-build, windows-build, macos-build, linux-build, android-build, ios-build, web-build, get-latest-sha, static-checks]
+    needs: [monoglue-build, windows-build, macos-build, linux-build, android-build, ios-build, visionos-build, web-build, get-latest-sha, static-checks]
     if: >-
       join(github.event.client_payload.deploy, '') != '' &&
       !failure() && 
@@ -373,6 +390,7 @@ jobs:
       linux-build: ${{ needs.linux-build.result }}
       android-build: ${{ needs.android-build.result }}
       ios-build: ${{ needs.ios-build.result }}
+      visionos-build: ${{ needs.visionos-build.result }}
       web-build: ${{ needs.web-build.result }}
       new_major: ${{ needs.get-latest-sha.outputs.major }}
       new_minor: ${{ needs.get-latest-sha.outputs.minor }}

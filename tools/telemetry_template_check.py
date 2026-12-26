@@ -16,6 +16,7 @@ TEMPLATE_FLAGS = {
     "macos": "analytics=yes",
     "android": "analytics=yes",
     "ios": "analytics=yes",
+    "visionos": "analytics=yes",
 }
 
 
@@ -67,8 +68,8 @@ def assert_template_flags():
     extra = sorted(set(enabled) - set(TEMPLATE_FLAGS))
     if extra:
         raise RuntimeError("Unexpected template platforms in godot-build: " + ", ".join(extra))
-    if "crash_reporter=yes" in enabled.get("macos", "") or "crash_reporter=yes" in enabled.get("android", "") or "crash_reporter=yes" in enabled.get("ios", "") or "crash_reporter=yes" in enabled.get("web", ""):
-        raise RuntimeError("crash_reporter is desktop-only and must stay off macos, android, ios, and web templates")
+    if "crash_reporter=yes" in enabled.get("macos", "") or "crash_reporter=yes" in enabled.get("android", "") or "crash_reporter=yes" in enabled.get("ios", "") or "crash_reporter=yes" in enabled.get("visionos", "") or "crash_reporter=yes" in enabled.get("web", ""):
+        raise RuntimeError("crash_reporter is desktop-only and must stay off macos, android, ios, visionos, and web templates")
     windows = (CI_ROOT / ".github/workflows/windows_builds.yml").read_text(encoding="utf-8")
     if "extra_suffix=screensaver" in windows or "extra_suffix=livewallpaper" in windows:
         raise RuntimeError("Windows flavored templates already append their suffix; extra_suffix doubles the file name")

@@ -1,0 +1,223 @@
+name: 🕶️ visionOS Builds
+# Only on request: add visionos to the build list. It is not in the default list.
+on:
+  workflow_call:
+    inputs:
+      build_sha:
+        description: "Build commit SHA to use for this job"
+        required: true
+        type: string
+      runner_id:
+        description: "Runner ID of the Parent Runner"
+        required: true
+        type: string
+      new_major:
+        description: "New Major # for Version"
+        required: true
+        type: string
+      new_minor:
+        description: "New Minor # for Version"
+        required: true
+        type: string
+      new_patch:
+        description: "New Patch # for Version"
+        required: true
+        type: string
+      new_version:
+        description: "New Version that'll be Deployed"
+        required: true
+        type: string
+
+      external_status:
+        description: "Deploy channel stamped into the build (release, prerelease, nightly)"
+        required: true
+        type: string
+      engine_reference:
+        description: "Engine line reference (blazium-dev or blazium_4.8)"
+        required: true
+        type: string
+      godot_line:
+        description: "Godot line (4.3 or 4.8)"
+        required: true
+        type: string
+
+# Global Settings
+env:
+  # Used for the cache key. Add version suffix to force clean build.
+  GODOT_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
+  BLAZIUM_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
+  EDITOR_BUILD_ID: ${{ inputs.build_sha }}
+  SCONSFLAGS: verbose=yes warnings=no progress=no
+  TERM: xterm
+  DEPLOY_TYPE: visionos
+
+concurrency:
+  group: ci-${{github.actor}}-${{ inputs.engine_reference }}-${{ inputs.external_status }}-visionos
+  cancel-in-progress: true
+
+jobs:
+
+  build-template:
+    # platform/visionos needs the visionOS 26 SDK. This is a standard runner, free in a public repository.
+    runs-on: macos-26
+    name: Building Template
+    if: ${{ contains(github.event.client_payload.build_type, 'templates') }}
+    env:
+      CACHE_NAME: visionos-template
+      BUILD_FLAGS: arch=arm64 ${{ github.event.client_payload.production && 'production=yes use_lto=no' || '' }}
+    steps:
+      - name: Checkout CI actions
+        uses: actions/checkout@v4
+        with:
+          repository: blazium-games/ci_cd
+          fetch-depth: 1
+
+      - name: Reuse completed asset
+        if: ${{ github.event.client_payload.force != true }}
+        id: reuse
+        uses: ./.github/actions/cerebro-reuse-assets
+        with:
+          names: ${{ env.CACHE_NAME }}-${{ inputs.external_status }}
+          version: ${{ inputs.new_version }}
+          build_sha: ${{ inputs.build_sha }}
+          deploy_type: ${{ inputs.external_status }}
+          run_id: ${{ inputs.runner_id }}
+          cerebro_url: ${{ secrets.CEREBRO_URL }}
+          cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
+
+      - name: Checkout Repository
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: actions/checkout@v4
+        with:
+          repository: blazium-games/blazium
+          ref: ${{ inputs.build_sha }}
+          submodules: recursive
+          fetch-depth: 2
+
+      - name: Remove existing workflows folder
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: |
+          rm -rf .github/workflows
+
+      - name: Pull .github folder from ci_cd repository
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: |
+          git clone --depth=1 https://github.com/blazium-games/ci_cd.git ci_cd_repo
+          git -C ci_cd_repo fetch --depth=1 origin ${{ github.sha }}
+          git -C ci_cd_repo checkout ${{ github.sha }}
+          cp -r ci_cd_repo/.github/* .github/
+          rm -rf ci_cd_repo
+
+      - name: Install sevenzip
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: brew install sevenzip
+
+      - name: Update new Version Information to version.py
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/set-repos-version
+        with:
+          file_path: ${{ github.workspace }}/version.py
+          external_major: ${{ inputs.new_major }}
+          external_minor: ${{ inputs.new_minor }}
+          external_patch: ${{ inputs.new_patch }}
+          external_status: ${{ inputs.external_status }}
+          external_sha: ${{ inputs.build_sha }}
+
+      - name: Notify Cerebro of Build Starting
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/cerebro-started
+        with:
+          name: ${{ env.CACHE_NAME }}-${{ inputs.external_status }}
+          run_id: ${{ inputs.runner_id }}
+          cerebro_url: ${{ secrets.CEREBRO_URL }}
+          cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
+          build_type: Template
+          mono: false
+          deploy_type: ${{ inputs.external_status }}
+          branch: ${{ github.event.client_payload.branch }}
+          build_os: visionos
+          arch: arm64
+          checksum: ${{ inputs.build_sha }}
+          production: ${{ github.event.client_payload.production }}
+          version: ${{ inputs.new_version }}
+
+
+      - name: Show the Xcode version
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: |
+          xcodebuild -version
+          xcrun --sdk xros --show-sdk-version
+
+      - name: Restore Godot build cache
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-cache-restore
+        continue-on-error: true
+
+      - name: Setup Python and SCons
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-deps
+
+      - name: Compilation (template_release)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-build
+        with:
+          sconsflags: simulator=no ${{ env.SCONSFLAGS }} ${{ env.BUILD_FLAGS }}
+          platform: visionos
+          target: template_release
+          tests: false
+
+      # Only for the device, like the templates of Godot: the engine has no graphics driver for the simulator.
+      - name: Compilation (template_debug)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-build
+        with:
+          sconsflags: simulator=no ${{ env.SCONSFLAGS }} ${{ env.BUILD_FLAGS }} generate_bundle=yes
+          platform: visionos
+          target: template_debug
+          tests: false
+
+      - name: Save Godot build cache
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-cache-save
+        continue-on-error: true
+
+      - name: Create Template
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: |
+          # The last compilation packed the Xcode project with all libraries.
+          python3 .github/scripts/check_visionos_template.py bin/blazium_visionos.zip
+          mv bin/blazium_visionos.zip "${CACHE_NAME}-${{ inputs.external_status }}.zip"
+          tar -czvf "${CACHE_NAME}-${{ inputs.external_status }}.tar.gz" "${CACHE_NAME}-${{ inputs.external_status }}.zip"
+
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        with:
+          access_key: ${{ secrets.DO_ACCESS_KEY }}
+          secret_key: ${{ secrets.DO_SECRET_KEY }}
+          space_name: ${{ secrets.DO_SPACE_NAME }}
+          space_region: ${{ secrets.DO_SPACE_REGION }}
+          source: ${{ env.CACHE_NAME }}-${{ inputs.external_status }}.tar.gz
+          out_dir: ${{ env.DEPLOY_TYPE }}/${{ inputs.engine_reference }}/${{ inputs.external_status }}/template
+
+
+      - name: Notify Cerebro of Build Success
+        id: cerebro-notify-completed
+        if: ${{ success() && steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/cerebro-completed
+        with:
+          name: ${{ env.CACHE_NAME }}-${{ inputs.external_status }}
+          run_id: ${{ inputs.runner_id }}
+          file_url: ${{ secrets.CDN_URL }}/${{ env.DEPLOY_TYPE }}/${{ inputs.engine_reference }}/${{ inputs.external_status }}/template/${{ env.CACHE_NAME }}-${{ inputs.external_status }}.tar.gz
+          artifact_path: ${{ github.workspace }}/${{ env.CACHE_NAME }}-${{ inputs.external_status }}.tar.gz
+          version: ${{ inputs.new_version }}
+          cerebro_url: ${{ secrets.CEREBRO_URL }}
+          cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
+
+      - name: Notify Cerebro of Build Failure
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && ((failure() || cancelled()) && steps.cerebro-notify-completed.outcome != 'failure') }}
+        uses: ./.github/actions/cerebro-failed
+        with:
+          name: ${{ env.CACHE_NAME }}-${{ inputs.external_status }}
+          run_id: ${{ inputs.runner_id }}
+          cerebro_url: ${{ secrets.CEREBRO_URL }}
+          cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}

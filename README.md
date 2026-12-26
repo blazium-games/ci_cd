@@ -24,6 +24,7 @@ It's all GitHub Actions: the workflows live in [`.github/workflows`](.github/wor
 | **Web** | | threads and no-threads, regular and dlink (GDExtension), release and debug |
 | **Android** | the Android editor | release and debug APKs and the Gradle source, also with .NET |
 | **iOS** | | the Xcode template, also with .NET |
+| **visionOS** | | the Xcode template, only on request (`visionos` in the `build` input) |
 
 A **Mono glue** job runs first and produces the C# bindings and NuGet packages that every .NET build needs.
 
@@ -82,7 +83,7 @@ Open **Actions → [Trigger Build](https://github.com/blazium-games/ci_cd/action
 | `production` | Turns on `production=yes` (optimized builds, no debug symbols). Use it for releases. |
 | `branch` | The engine branch to build: `blazium_4.8` for 0.9.x or `blazium-dev` for 0.6.x. |
 | `build_type` | `templates`, `editors`, or both. |
-| `build` | Platforms: `linux, macos, windows, web, android, ios, monoglue`. Use `macos-templates` instead of `macos` to ship the macOS export templates without the macOS editors, for example while Apple refuses notarization. |
+| `build` | Platforms: `linux, macos, windows, web, android, ios, monoglue`. Use `macos-templates` instead of `macos` to ship the macOS export templates without the macOS editors, for example while Apple refuses notarization. Add `visionos` for the visionOS export template. It is off by default, needs a Vision Pro to test, and has no .NET version. |
 | `deploy` | Where to ship: `templates, editors, platforms, web_editor, walledgardens, blazium_games`. Leave it empty to only build. |
 | `force` | Rebuild even if Cerebro already has the builds. |
 | `run_id` | Reuse the builds of an earlier run and only deploy. |
@@ -103,7 +104,7 @@ Secrets are stored at the organization level and passed to every workflow with `
 | Android signing | `GODOT_ANDROID_SIGN_KEYSTORE_BAS64`, `GODOT_ANDROID_SIGN_PASSWORD`, `GODOT_ANDROID_KEYSTORE_ALIAS` |
 | Releases and stores | `PRIVATE_GITHUB_PAT`; Docker Hub (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `DOCKER_ORG_USERNAME`, `DOCKER_ORG_TOKEN`); itch.io (`BUTLER_CREDENTIALS`); blazium.games (`BLAZIUM_ACCESS_TOKEN`, `BLAZIUM_SECRET_KEY`) |
 
-Everything runs on GitHub-hosted runners: Ubuntu for most jobs and deploys, `windows-latest` for Windows, and `macos-15` for macOS and iOS.
+Everything runs on GitHub-hosted runners: Ubuntu for most jobs and deploys, `windows-latest` for Windows, `macos-15` for macOS and iOS, and `macos-26` for visionOS.
 
 ## Repository layout
 
