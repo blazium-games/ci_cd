@@ -17,6 +17,10 @@ inputs:
     required: true
   ios:
     required: true
+  visionos:
+    description: Only when the build list names visionos. There is no .NET template.
+    required: false
+    default: "false"
 
 outputs:
   names:
@@ -73,6 +77,12 @@ outputs:
     value: ${{ steps.build.outputs.ios_old }}
   ios_new:
     value: ${{ steps.build.outputs.ios_new }}
+  visionos_names:
+    value: ${{ steps.build.outputs.visionos_names }}
+  visionos_old:
+    value: ${{ steps.build.outputs.visionos_old }}
+  visionos_new:
+    value: ${{ steps.build.outputs.visionos_new }}
   ios_mono_names:
     value: ${{ steps.build.outputs.ios_mono_names }}
   ios_mono_old:
@@ -106,6 +116,7 @@ runs:
         ANDROID: ${{ inputs.android }}
         WEB: ${{ inputs.web }}
         IOS: ${{ inputs.ios }}
+        VISIONOS: ${{ inputs.visionos }}
       run: |
         set -euo pipefail
 
@@ -120,6 +131,7 @@ runs:
         MACM_NAMES=(); MACM_OLD=(); MACM_NEW=()
         IOS_NAMES=(); IOS_OLD=(); IOS_NEW=()
         IOSM_NAMES=(); IOSM_OLD=(); IOSM_NEW=()
+        VIS_NAMES=(); VIS_OLD=(); VIS_NEW=()
         AND_NAMES=(); AND_OLD=(); AND_NEW=()
         ANDM_NAMES=(); ANDM_OLD=(); ANDM_NEW=()
 
@@ -238,6 +250,11 @@ runs:
           add3 IOSM_NAMES IOSM_OLD IOSM_NEW "ios-template-mono-${SUFFIX}" "ios-template-mono-${SUFFIX}.zip" "ios.zip"
         fi
 
+        if [ "$VISIONOS" = "true" ]; then
+          add_name "visionos-template-${SUFFIX}"
+          add3 VIS_NAMES VIS_OLD VIS_NEW "visionos-template-${SUFFIX}" "visionos-template-${SUFFIX}.zip" "visionos.zip"
+        fi
+
         if [ "$ANDROID" = "true" ]; then
           add_name "android-template-${SUFFIX}"
           add_name "android-template-mono-${SUFFIX}"
@@ -290,6 +307,9 @@ runs:
         write_list ios_mono_names "${IOSM_NAMES[@]+"${IOSM_NAMES[@]}"}"
         write_list ios_mono_old "${IOSM_OLD[@]+"${IOSM_OLD[@]}"}"
         write_list ios_mono_new "${IOSM_NEW[@]+"${IOSM_NEW[@]}"}"
+        write_list visionos_names "${VIS_NAMES[@]+"${VIS_NAMES[@]}"}"
+        write_list visionos_old "${VIS_OLD[@]+"${VIS_OLD[@]}"}"
+        write_list visionos_new "${VIS_NEW[@]+"${VIS_NEW[@]}"}"
         write_list android_names "${AND_NAMES[@]+"${AND_NAMES[@]}"}"
         write_list android_old "${AND_OLD[@]+"${AND_OLD[@]}"}"
         write_list android_new "${AND_NEW[@]+"${AND_NEW[@]}"}"

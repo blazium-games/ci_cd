@@ -55,6 +55,11 @@ on:
         description: "Build Status for iOS"
         required: true
         type: string
+      visionos-build:
+        description: "Build Status for visionOS. Only on request"
+        required: false
+        default: ""
+        type: string
       web-build:
         description: "Build Status for Web"
         required: false
@@ -125,6 +130,7 @@ jobs:
           echo "linux-build=${{ inputs.linux-build }}" >> $GITHUB_STEP_SUMMARY
           echo "android-build=${{ inputs.android-build }}" >> $GITHUB_STEP_SUMMARY
           echo "ios-build=${{ inputs.ios-build }}" >> $GITHUB_STEP_SUMMARY
+          echo "visionos-build=${{ inputs.visionos-build }}" >> $GITHUB_STEP_SUMMARY
           echo "web-build=${{ inputs.web-build }}" >> $GITHUB_STEP_SUMMARY
 
           if [[ "${{ github.event.client_payload.force }}" == "true" ]]; then
@@ -140,6 +146,7 @@ jobs:
                platform_ok linux "${{ inputs.linux-build }}" &&
                platform_ok android "${{ inputs.android-build }}" &&
                platform_ok ios "${{ inputs.ios-build }}" &&
+               platform_ok visionos "${{ inputs.visionos-build }}" &&
                platform_ok web "${{ inputs.web-build }}"; then
             echo "Requested builds succeeded. Proceeding." >> $GITHUB_STEP_SUMMARY
             echo "proceed=true" >> $GITHUB_OUTPUT
@@ -203,6 +210,7 @@ jobs:
           android: ${{ steps.platforms.outputs.android }}
           web: ${{ steps.platforms.outputs.web }}
           ios: ${{ steps.platforms.outputs.ios }}
+          visionos: ${{ steps.platforms.outputs.visionos }}
 
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # main
@@ -332,6 +340,16 @@ jobs:
           input_dir: ${{ github.workspace }}/extracted
           output_dir: ${{ github.workspace }}/templates
 
+      - name: Copy & Rename visionOS Template
+        if: steps.platforms.outputs.visionos == 'true'
+        uses: ./.github/actions/multi-copy-rename
+        with:
+          names: ${{ steps.artifacts.outputs.visionos_names }}
+          filename_old: ${{ steps.artifacts.outputs.visionos_old }}
+          filename_new: ${{ steps.artifacts.outputs.visionos_new }}
+          input_dir: ${{ github.workspace }}/extracted
+          output_dir: ${{ github.workspace }}/templates
+
       - name: Copy & Rename MacOS Templates (mono)
         if: steps.platforms.outputs.macos_templates == 'true'
         uses: ./.github/actions/multi-copy-rename
@@ -381,6 +399,7 @@ jobs:
             ${{ steps.artifacts.outputs.linux_new }}
             ${{ steps.artifacts.outputs.macos_new }}
             ${{ steps.artifacts.outputs.ios_new }}
+            ${{ steps.artifacts.outputs.visionos_new }}
             ${{ steps.artifacts.outputs.android_new }}
           MONO_TEMPLATES: |
             ${{ steps.artifacts.outputs.windows_mono_new }}
@@ -629,6 +648,7 @@ jobs:
               macos*) echo macos ;;
               android_*) echo android ;;
               ios*) echo ios ;;
+              visionos*) echo visionos ;;
               *) echo "" ;;
             esac
           }
@@ -641,7 +661,7 @@ jobs:
               *arm64*) echo arm64 ;;
               *arm32*) echo arm32 ;;
               macos.zip) echo universal ;;
-              ios.zip) echo arm64 ;;
+              ios.zip|visionos.zip) echo arm64 ;;
               *) echo "" ;;
             esac
           }

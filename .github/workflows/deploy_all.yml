@@ -34,6 +34,11 @@ on:
         description: "Build Status"
         required: true
         type: string
+      visionos-build:
+        description: "Build Status for visionOS. Only on request"
+        required: false
+        default: ""
+        type: string
       web-build:
         description: "Build Status"
         required: false
@@ -201,6 +206,7 @@ jobs:
       linux-build: ${{ inputs.linux-build }}
       android-build: ${{ inputs.android-build }}
       ios-build: ${{ inputs.ios-build }}
+      visionos-build: ${{ inputs.visionos-build }}
       web-build: ${{ inputs.web-build }}
       release_url: ${{ needs.changelog-deploy.outputs.release_url }}
 

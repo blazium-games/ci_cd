@@ -36,6 +36,9 @@ outputs:
   ios:
     description: Whether iOS artifacts are in this deploy
     value: ${{ steps.resolve.outputs.ios }}
+  visionos:
+    description: Whether the visionOS template is in this deploy. Only when the build list names visionos.
+    value: ${{ steps.resolve.outputs.visionos }}
 
 runs:
   using: "composite"
@@ -83,6 +86,11 @@ runs:
           WEB_EDITOR=true
         fi
         IOS=$(include ios)
+        # Like the web editor: a run can only reuse it if it was compiled.
+        VISIONOS=false
+        if requested visionos; then
+          VISIONOS=true
+        fi
 
         echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
         echo "macos=$MACOS" >> "$GITHUB_OUTPUT"
@@ -92,7 +100,8 @@ runs:
         echo "web=$WEB" >> "$GITHUB_OUTPUT"
         echo "web_editor=$WEB_EDITOR" >> "$GITHUB_OUTPUT"
         echo "ios=$IOS" >> "$GITHUB_OUTPUT"
+        echo "visionos=$VISIONOS" >> "$GITHUB_OUTPUT"
 
         echo "### Resolved deploy platforms" >> "$GITHUB_STEP_SUMMARY"
         echo "run_id=${RUN_ID:-<empty>} build=$BUILD" >> "$GITHUB_STEP_SUMMARY"
-        echo "linux=$LINUX macos=$MACOS macos_templates=$MACOS_TEMPLATES windows=$WINDOWS android=$ANDROID web=$WEB web_editor=$WEB_EDITOR ios=$IOS" >> "$GITHUB_STEP_SUMMARY"
+        echo "linux=$LINUX macos=$MACOS macos_templates=$MACOS_TEMPLATES windows=$WINDOWS android=$ANDROID web=$WEB web_editor=$WEB_EDITOR ios=$IOS visionos=$VISIONOS" >> "$GITHUB_STEP_SUMMARY"
