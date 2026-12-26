@@ -279,7 +279,7 @@ class ReleaseSteps(unittest.TestCase):
 
 
 class WebEditorOnly(unittest.TestCase):
-    def jobs_that_run(self, deploy):
+    def jobs_that_run(self, deploy, channel="nightly"):
         """Follow the job conditions of deploy_all.yml. Every job that runs succeeds."""
         results = {}
         for name, job in load("workflows/deploy_all.yml")["jobs"].items():
@@ -287,7 +287,7 @@ class WebEditorOnly(unittest.TestCase):
             expr = " ".join(str(job.get("if", "true")).split())
             waits = all(results[need] == "success" for need in ([needs] if isinstance(needs, str) else needs))
             expr = expr.replace("github.event.client_payload.deploy_web_editor == true", "False")
-            expr = expr.replace("github.event.client_payload.deploy", "deploy")
+            expr = expr.replace("github.event.client_payload.deploy", "deploy").replace("inputs.external_status", repr(channel))
             expr = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m[1]]), expr)
             expr = re.sub(r"needs\.[\w-]+\.outputs\.deployed", "'true'", expr)
             expr = re.sub(r"github\.event\.client_payload\.(\w+)", "''", expr)
@@ -300,6 +300,15 @@ class WebEditorOnly(unittest.TestCase):
 
     def test_publishes_nothing_else(self):
         self.assertEqual(self.jobs_that_run(["web_editor"]), {"web-editor-deploy"})
+
+    def test_only_a_release_with_templates_asks_for_the_browser_player(self):
+        name = "player-engine-request"
+        self.assertIn(name, self.jobs_that_run(["templates", "editors"], "release"))
+        for channel, deploy in (("nightly", ["templates"]), ("prerelease", ["templates"]), ("release", ["editors"])):
+            self.assertNotIn(name, self.jobs_that_run(deploy, channel))
+        jobs = load("workflows/deploy_all.yml")["jobs"]
+        self.assertTrue(jobs[name]["continue-on-error"])
+        self.assertFalse([other for other, job in jobs.items() if name in job.get("needs", [])])
 
     def test_is_only_built_and_shipped_on_request(self):
         everything = OTHERS + ["macos"]

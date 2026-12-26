@@ -269,6 +269,33 @@ jobs:
           cerebro_url: ${{ secrets.CEREBRO_URL }}
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
 
+  # Opens a pull request in games_cli and in games_player. A person merges them.
+  # No job waits for this one, and a failure does not fail the release.
+  player-engine-request:
+    name: Ask for the release in the browser player
+    if: >-
+      inputs.external_status == 'release' &&
+      contains(github.event.client_payload.deploy, 'templates') &&
+      needs.template-deploy.outputs.deployed == 'true'
+    needs: [changelog-deploy, template-deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: blazium-games/ci_cd
+          ref: blazium-dev
+          persist-credentials: false
+
+      - name: Open the pull requests
+        env:
+          PLAYER_ENGINE_TOKEN: ${{ secrets.PLAYER_ENGINE_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.new_version }}
+        run: python3 .github/scripts/request_player_engine.py "$VERSION"
 
   web-editor-deploy:
     name: 📊 Deploy Web Editor
