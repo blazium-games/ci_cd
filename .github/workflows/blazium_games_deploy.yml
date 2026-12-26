@@ -170,7 +170,7 @@ jobs:
           fi
           INFO_JSON=$(chauffeur info --json)
           echo "Authenticated to blazium.games target:"
-          printf '%s\n' "$INFO_JSON" | jq '{ok, game: (.game // .)}'
+          printf '%s\n' "$INFO_JSON" | bash .github/scripts/show_upload_target.sh
 
       - name: Resolve Blazium Engine release tag
         id: engine_release

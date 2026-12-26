@@ -145,7 +145,7 @@ runs:
         BUILD_ID=$(printf '%s' "$BUILD_JSON" | jq -r '.builds[0].build_id // empty')
         if [ -z "$BUILD_ID" ]; then
           echo "::error::chauffeur build did not return a build_id."
-          printf '%s\n' "$BUILD_JSON" >&2
+          printf '%s' "$BUILD_JSON" | jq -c '{ok, error}' >&2 || true # The logs are public, so never the whole answer.
           exit 1
         fi
 
