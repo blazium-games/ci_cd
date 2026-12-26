@@ -455,7 +455,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         shell: bash
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -896,7 +896,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         shell: bash
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}

@@ -22,7 +22,7 @@ on:
         type: string
         default: 'templates,editors'
       build:
-        description: 'Platforms to build for (comma-separated list like linux, monoglue, ios, macos, android, web, windows). Use macos-templates instead of macos to leave out the macOS editors.'
+        description: 'Platforms to build for (comma-separated list like linux, monoglue, ios, macos, android, web, windows). Use macos-templates instead of macos to leave out the macOS editors. Add web-editor next to web to compile and ship the web editor, which is off by default.'
         required: true
         type: string
         default: 'linux,ios,macos,android,web,windows,monoglue'
@@ -47,7 +47,7 @@ on:
         type: string
         default: 'templates,editors'
       deploy_web_editor:
-        description: 'Deploy Web Editor container (Docker Hub + Cerebro)'
+        description: 'Deploy Web Editor container (Docker Hub + Cerebro). Off: no app hosts it at the moment.'
         required: false
         type: boolean
         default: false

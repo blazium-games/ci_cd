@@ -378,6 +378,10 @@ jobs:
           ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --godot-platform=linuxbsd
 
 
+      - name: Check that the stack is not executable
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: python3 .github/scripts/check_executable_stack.py bin
+
       - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/official-symbols
@@ -396,7 +400,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.config.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.config.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -777,6 +781,10 @@ jobs:
           platform: linuxbsd
           target: ${{ matrix.config.target }}
 
+      - name: Check that the stack is not executable
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        run: python3 .github/scripts/check_executable_stack.py bin
+
       - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/official-symbols
@@ -795,7 +803,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.config.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.config.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}

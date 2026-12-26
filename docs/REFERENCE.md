@@ -64,7 +64,6 @@ The **Web Builds** GitHub Action manages the entire build and deployment lifecyc
 - **Dynamic Version Management**: Updates version information in `version.py` and communicates with Cerebro to track build status.
 - **Comprehensive Builds**: Supports multiple configurations for templates and editors with custom `scons` flags.
 - **Artifact Storage**: Automatically creates and uploads `.tar.gz` artifacts to DigitalOcean Spaces.
-- **Containerization**: Builds Docker images for the web editor, tagged with the latest version and pushed to Docker Hub.
 - **Error Handling**: Notifies Cerebro of build success or failure.
 - **Streamlined Deployment**: Deploys artifacts to specific environments (`nightly`, `prerelease`, `release`) and creates a web-ready structure.
 
@@ -94,7 +93,6 @@ The **Web Builds** GitHub Action manages the entire build and deployment lifecyc
    - Handles caching for efficient builds.
 
 4. **Deployment**:
-   - Creates Docker images for the web editor and pushes them to Docker Hub.
    - Extracts and deploys builds to environments using the `nightly`, `prerelease`, or `release` tags.
 
 5. **Notifications**:

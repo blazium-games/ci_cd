@@ -3,16 +3,27 @@
 from __future__ import annotations
 
 import glob
+import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
+import threading
 import unittest
+import zipfile
 from pathlib import Path
 
+try:
+    import brotli
+except ImportError:
+    brotli = None
+
+import pack_host_module
 from check_reused_run import problem
-from test_macos_templates_only import OTHERS, ROOT, action, load
+from test_macos_templates_only import OTHERS, ROOT, action, condition, load, run_script
 
 SHA = "a" * 40
 SIGNABLE = sorted(glob.glob("/opt/hostedtoolcache/Python/*/x64/lib/python3*/site-packages/pip/_vendor/distlib/t64.exe"))
@@ -87,6 +98,35 @@ class ReleaseSteps(unittest.TestCase):
         self.assertEqual(len(web), 10)
         self.assertLessEqual({"blazium_host_release.zip", "blazium_host_debug.zip"}, set(web))
 
+    def test_host_templates_are_packed_before_they_are_checked_and_published(self):
+        steps = load("workflows/template_deploy.yml")["jobs"]["deploy-templates"]["steps"]
+        names = [s.get("name", "") for s in steps]
+        pack = names.index("Pack the module of the mini-game host templates")
+        self.assertNotIn("continue-on-error", steps[pack])
+        self.assertLess(names.index("Refuse to publish an incomplete set of templates"), pack)
+        self.assertLess(pack, names.index("Start a game with every Web template"))
+        self.assertLessEqual({f"templates/{n}" for n in self.templates()["web_new"].split() if "host" in n},
+                             set(steps[pack]["run"].split()))
+
+    @unittest.skipUnless(brotli, "needs the Python package brotli")
+    def test_a_packed_host_module_must_match_its_module(self):
+        module = b"\0asm" + bytes(range(256)) * 50
+        good = self.dir / "good.zip"
+        with zipfile.ZipFile(good, "w") as archive:
+            archive.writestr("blazium.wasm", module)
+        self.assertEqual(pack_host_module.main([good]), 0)
+        with zipfile.ZipFile(good) as archive:
+            self.assertEqual(brotli.decompress(archive.read("blazium.wasm.br")), module)
+            self.assertEqual(archive.read("blazium.wasm"), module)
+        wrong = self.dir / "wrong.zip"
+        with zipfile.ZipFile(wrong, "w") as archive:
+            archive.writestr("blazium.wasm", module)
+            archive.writestr("blazium.wasm.br", brotli.compress(b"another build"))
+        empty = self.dir / "empty.zip"
+        zipfile.ZipFile(empty, "w").close()
+        for template in (wrong, empty):
+            self.assertEqual(pack_host_module.main([template]), 1)
+
     def test_every_web_template_is_built_in_both_channels(self):
         jobs = load("workflows/web_builds.yml")["jobs"]
         wanted = {n.removesuffix("-release") for n in self.templates()["web_names"].split()}
@@ -99,6 +139,60 @@ class ReleaseSteps(unittest.TestCase):
         self.assertNotIn("continue-on-error", steps[check])
         self.assertLess(check, min(i for i, s in enumerate(steps) if re.search(r"do-spaces-action|upload-", s.get("uses", ""))))
 
+    def download(self, *names):
+        """Run the download step against a stand-in for Cerebro that also serves the archives."""
+        files = self.dir / "served"
+
+        class Server(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args):
+                super().__init__(*args, directory=files)
+
+            def do_GET(self):
+                if not self.path.startswith("/api/"):
+                    return super().do_GET()
+                url = f"http://127.0.0.1:{self.server.server_port}/{self.path.rsplit('/', 1)[1]}.tar.gz"
+                body = json.dumps({"success": True, "data": {"file_url": url, "completed_at": "now"}}).encode()
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        exclude = step("workflows/editor_deploy.yml", "deploy-editors", "Download and unpack the editors")["with"]["unpack_exclude"]
+        script = load("actions/cerebro-download-multi-build/action.yml")["runs"]["steps"][0]["run"]
+        for key, value in {"names": "\n".join(names), "folder": "downloads", "unpack_dir": "extracted", "run_id": "1",
+                           "cerebro_url": f"http://127.0.0.1:{server.server_port}", "cerebro_auth": "x"}.items():
+            script = script.replace("${{ inputs.%s }}" % key, value)
+        script = re.sub(r"\$\{\{ inputs\.\w+ \}\}", "", script)
+        return run(script, self.dir, UNPACK_EXCLUDE=exclude, GITHUB_OUTPUT="/dev/null")
+
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_archives_are_unpacked_one_by_one_without_compiler_output(self):
+        self.put("bin/blazium.exe", "bin/blazium.pdb", "bin/blazium.debugsymbols", "bin/obj/core/a.o", "bin/build_deps/b.lib", "bin/GodotSharp/Api/c.dll")
+        (self.dir / "served").mkdir()
+        for name in ("one", "two"):
+            with tarfile.open(self.dir / f"served/{name}.tar.gz", "w:gz") as tar:
+                tar.add(self.dir / "bin", ".")
+        result = self.download("one", "two")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in ("one", "two"):
+            root = self.dir / "extracted" / name
+            self.assertEqual(sorted(f.relative_to(root).as_posix() for f in root.rglob("*") if f.is_file()), ["GodotSharp/Api/c.dll", "blazium.exe"])
+        self.assertEqual(list((self.dir / "downloads").iterdir()), [])
+        (self.dir / "served/two.tar.gz").write_bytes(b"not an archive")
+        self.assertNotEqual(self.download("one", "two").returncode, 0)
+
+    def test_the_paid_runner_is_only_used_on_request(self):
+        for path in (ROOT / "workflows").glob("*.yml"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "release-builder" in line:
+                    self.assertIn("vars.RELEASE_RUNNER == 'paid'", line, path.name)
+
     def test_a_missing_editor_stops_the_release(self):
         found = step("workflows/editor_deploy.yml", "deploy-editors", "Refuse to publish an incomplete set of editors")
         self.put("e/a.zip", "e/b.zip")
@@ -108,6 +202,26 @@ class ReleaseSteps(unittest.TestCase):
     def test_a_failed_public_upload_is_never_ignored(self):
         for path in ("editor_deploy.yml", "template_deploy.yml", "deploy_all.yml"):
             self.assertNotIn("continue-on-error: ${{", (ROOT / "workflows" / path).read_text(encoding="utf-8"))
+        # curl only reports a refused upload with -f.
+        for path in ("workflows/template_deploy.yml", "actions/multi-do-upload/action.yml"):
+            for line in (ROOT / path).read_text(encoding="utf-8").splitlines():
+                if "-X PUT -T" in line:
+                    self.assertIn("curl -fsS --retry", line, path)
+
+    def test_a_refused_editor_upload_stops_the_version_announcement(self):
+        steps = load("actions/multi-do-upload/action.yml")["runs"]["steps"]
+        script = next(s for s in steps if s["name"] == "Upload Files to DigitalOcean Spaces")["run"]
+        script = script.replace("${{ inputs.files }}", "a.zip\nb.zip")
+        self.put("a.zip", "b.zip")
+        start = 'set -eo pipefail\ncurl() { echo "$*" >> sent; [ "$FAKE" = ok ]; }\n'
+        env = dict(SPACE="s", REGION="r", STORAGETYPE="STANDARD", KEY="k", SECRET="x", SPACE_PATH="release/1.0.0", ACL="private")
+        self.assertEqual(run(start + script, self.dir, FAKE="ok", **env).returncode, 0)
+        self.assertEqual(len((self.dir / "sent").read_text().splitlines()), 2)
+        self.assertNotEqual(run(start + script, self.dir, FAKE="refused", **env).returncode, 0)
+        announce = load("workflows/deploy_all.yml")["jobs"]["update-version"]["if"]
+        for job in ("editor-deploy", "template-deploy"):
+            self.assertIn(f"needs.{job}.result == 'skipped' ||", announce)
+            self.assertIn(f"(needs.{job}.result == 'success' && needs.{job}.outputs.deployed == 'true')", announce)
 
     def test_storefront_of_a_reused_run_keeps_the_templates(self):
         job = load("workflows/deploy_all.yml")["jobs"]["blazium-games-deploy"]["with"]
@@ -162,6 +276,69 @@ class ReleaseSteps(unittest.TestCase):
         self.assertNotEqual(run(script, self.dir, **env).returncode, 0)
         shutil.copy(SIGNABLE[0], files[0])
         self.assertNotEqual(run(script, self.dir, **env).returncode, 0)
+
+
+class WebEditorOnly(unittest.TestCase):
+    def jobs_that_run(self, deploy):
+        """Follow the job conditions of deploy_all.yml. Every job that runs succeeds."""
+        results = {}
+        for name, job in load("workflows/deploy_all.yml")["jobs"].items():
+            needs = job.get("needs", [])
+            expr = " ".join(str(job.get("if", "true")).split())
+            waits = all(results[need] == "success" for need in ([needs] if isinstance(needs, str) else needs))
+            expr = expr.replace("github.event.client_payload.deploy_web_editor == true", "False")
+            expr = expr.replace("github.event.client_payload.deploy", "deploy")
+            expr = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m[1]]), expr)
+            expr = re.sub(r"needs\.[\w-]+\.outputs\.deployed", "'true'", expr)
+            expr = re.sub(r"github\.event\.client_payload\.(\w+)", "''", expr)
+            expr = re.sub(r"!(?!=)", " not ", expr).replace("&&", " and ").replace("||", " or ").replace("true", "True").replace("'True'", "'true'")
+            scope = {"deploy": deploy, "contains": lambda items, item: item in items, "join": lambda items, by: by.join(items),
+                     "always": lambda: True, "cancelled": lambda: False}
+            runs = eval(expr, {"__builtins__": {}}, scope) and (waits or "always()" in expr)
+            results[name] = "success" if runs else "skipped"
+        return {name for name, result in results.items() if result == "success"}
+
+    def test_publishes_nothing_else(self):
+        self.assertEqual(self.jobs_that_run(["web_editor"]), {"web-editor-deploy"})
+
+    def test_is_only_built_and_shipped_on_request(self):
+        everything = OTHERS + ["macos"]
+        for build, wanted in ((everything, False), (everything + ["web-editor"], True)):
+            for run_id in ("", "123"):
+                with self.subTest(build=build, run_id=run_id):
+                    self.assertEqual(condition("workflows/web_builds.yml", "editor-check", build), wanted)
+                    self.assertTrue(condition("workflows/runner.yml", "web-build", build))
+                    platforms = action("resolve-deploy-platforms", BUILD=",".join(build), RUN_ID=run_id)
+                    source = step("workflows/editor_deploy.yml", "deploy-editors", "Resolve editor artifact names")["with"]["web"]
+                    ships = platforms[re.search(r"outputs\.(\w+)", source)[1]]
+                    names = action("resolve-editor-artifacts", SUFFIX="release", BASE_NAME="E", EDITORS_DIR="e", LINUX="true", WEB=ships)
+                    self.assertEqual("web-editor-release" in names["names"].split(), wanted)
+                    self.assertEqual("e/E_web.zip" in names["upload_files"].split(), wanted)
+                    self.assertEqual(platforms["web"], "true")
+        # These jobs start only after editor-check ran.
+        jobs = load("workflows/web_builds.yml")["jobs"]
+        for name, needs in (("build-editors", "editor-check"), ("build-editors-prod", "editor-check"),
+                            ("editor-success", "build-editors"), ("editor-success-prod", "build-editors-prod")):
+            self.assertEqual(jobs[name]["needs"], needs)
+            self.assertNotIn("always()", str(jobs[name].get("if", "")))
+
+    def test_editors_without_web_editor_do_not_wait_for_the_web_build(self):
+        script = step("workflows/editor_deploy.yml", "do-we-deploy-lol", "Are we Deploying?")["run"]
+        for build, proceed in ((OTHERS, "true"), (OTHERS + ["web-editor"], "false")):
+            text = script.replace("${{ join(github.event.client_payload.build, ',') }}", ",".join(build))
+            text = text.replace("${{ inputs.web-build }}", "skipped")
+            text = re.sub(r"\$\{\{ inputs\.[\w-]+ \}\}", "success", text)
+            text = re.sub(r"\$\{\{.*?\}\}", "", text)
+            self.assertIn(f"proceed={proceed}\n", run_script(text, {}))
+
+    def test_a_release_still_has_its_changelog(self):
+        release = self.jobs_that_run(["templates", "editors", "web_editor"])
+        self.assertLessEqual({"changelog-deploy", "update-version", "web-editor-deploy"}, release)
+        self.assertNotIn("web-editor-deploy", self.jobs_that_run(["templates", "editors"]))
+
+    def test_the_changelog_ends_with_the_commit_that_was_built(self):
+        checkout = step("workflows/deploy_all.yml", "changelog-deploy", "Checkout")["with"]
+        self.assertEqual(checkout["ref"], "${{ inputs.build_sha }}")
 
 
 if __name__ == "__main__":

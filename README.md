@@ -21,7 +21,7 @@ It's all GitHub Actions: the workflows live in [`.github/workflows`](.github/wor
 | **Windows** | x86_64, x86_32, arm64, each also with .NET (C#) | release and debug for x86_64, x86_32 and arm64, each also with .NET |
 | **macOS** | universal (x86_64 + arm64), also with .NET | universal, also with .NET |
 | **Linux** | x86_64, x86_32, arm64, arm32, each also with .NET | release and debug for x86_64, x86_32, arm64 and arm32, each also with .NET |
-| **Web** | the browser editor (also deployed as a container) | threads and no-threads, regular and dlink (GDExtension), release and debug |
+| **Web** | | threads and no-threads, regular and dlink (GDExtension), release and debug |
 | **Android** | the Android editor | release and debug APKs and the Gradle source, also with .NET |
 | **iOS** | | the Xcode template, also with .NET |
 
@@ -41,7 +41,6 @@ flowchart TB
   D --> P["Template deploy<br/>rename · .tpz · per-file"]
   E --> O["cdn.blazium.app<br/>GitHub release<br/>itch.io"]
   P --> O
-  D --> W["Web editor container"]
   D --> M["Mac App Store"]
   D --> BG["blazium.games"]
 ```
@@ -52,7 +51,6 @@ flowchart TB
 4. **Deploy.** [`deploy_all.yml`](.github/workflows/deploy_all.yml) pulls the builds back from Cerebro and runs the deploys you asked for:
    - **[Editor deploy](.github/workflows/editor_deploy.yml):** signs the Windows editors, zips every editor, writes `checksum.txt` and `editors.json`, and uploads to the CDN, the GitHub release and itch.io.
    - **[Template deploy](.github/workflows/template_deploy.yml):** renames each template to the file name the editor expects, builds the `.tpz` bundles plus per-file downloads, and writes `checksum.txt`, `template_files.json` and `details.json` (the mirror list the editor's template manager reads).
-   - **[Platform deploy](.github/workflows/platform_deploy.yml):** the web editor as a Docker image.
    - **[Walled gardens](.github/workflows/walledgardens_deploy.yml):** the macOS editor as a signed installer for the Mac App Store.
    - **[Blazium Games](.github/workflows/blazium_games_deploy.yml):** uploads the release's editors and templates to the engine's store page. [Hub publication and recovery](https://github.com/blazium-games/blazium-hub/actions/workflows/publish-store.yml) run in the Hub repository, where the signed runtime and sealed symbols can be verified together.
 
@@ -114,7 +112,6 @@ Everything runs on GitHub-hosted runners: Ubuntu for most jobs and deploys, `win
 | [`.github/workflows`](.github/workflows) | The runner, one build workflow per platform, and the deploy workflows. |
 | [`.github/actions`](.github/actions) | Reusable steps: Cerebro calls, downloads, renames, zipping, checksums, version handling, artifact name lists. |
 | [`.github/scripts`](.github/scripts) | Shell helpers used by the actions, such as the zip builder. |
-| [`cicd/web-editor`](cicd/web-editor) | Dockerfile and nginx config for the web editor container. |
 | [`deploy/macos`](deploy/macos) | Entitlements for the Mac App Store build. |
 | [`tools`](tools) | Small Node scripts for loading secrets into GitHub. |
 | [`docs/REFERENCE.md`](docs/REFERENCE.md) | Notes on each workflow and action, with their inputs. |
