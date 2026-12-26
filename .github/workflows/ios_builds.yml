@@ -317,6 +317,14 @@ jobs:
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.simulator.a" ios_xcode/libgodot.ios.debug.xcframework/ios-arm64_x86_64-simulator/libgodot.a
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.a" ios_xcode/libgodot.ios.release.xcframework/ios-arm64/libgodot.a
           cp "./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.a" ios_xcode/libgodot.ios.debug.xcframework/ios-arm64/libgodot.a
+          # An export with modules/camera turned on links these.
+          for config in release debug; do
+            camera="ios_xcode/libgodot_camera.ios.${config}.xcframework"
+            if [ -d "$camera" ]; then
+              cp "bin/libgodot_camera.ios.template_${config}.arm64.a" "$camera/ios-arm64/libgodot_camera.a"
+              cp "bin/libgodot_camera.ios.template_${config}.x86_64.simulator.a" "$camera/ios-arm64_x86_64-simulator/libgodot_camera.a"
+            fi
+          done
           cp -r deps/moltenvk/MoltenVK/MoltenVK.xcframework ios_xcode/
           rm -rf ios_xcode/MoltenVK.xcframework/{macos,tvos}*
           cd ios_xcode
