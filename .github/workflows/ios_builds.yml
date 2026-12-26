@@ -279,6 +279,24 @@ jobs:
           target: template_debug
           tests: false
 
+      - name: Compilation (template_release, arm64 simulator)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-build
+        with:
+          sconsflags: arch=arm64 ios_simulator=yes ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          platform: ios
+          target: template_release
+          tests: false
+
+      - name: Compilation (template_debug, arm64 simulator)
+        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
+        uses: ./.github/actions/godot-build
+        with:
+          sconsflags: arch=arm64 ios_simulator=yes ${{ env.SCONSFLAGS }} ${{ matrix.sconsflags }}
+          platform: ios
+          target: template_debug
+          tests: false
+
       - name: Check the C# support of the libraries
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.mono) }}
         run: |
@@ -303,8 +321,9 @@ jobs:
             mkdir -p ./ios/${{ inputs.external_status }}/templates
             cp bin/libgodot.ios.template_release.arm64.a ./ios/${{ inputs.external_status }}/templates/libgodot.ios.a
             cp bin/libgodot.ios.template_debug.arm64.a ./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.a
-            cp bin/libgodot.ios.template_release.x86_64.simulator.a ./ios/${{ inputs.external_status }}/templates/libgodot.ios.simulator.a
-            cp bin/libgodot.ios.template_debug.x86_64.simulator.a ./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.simulator.a
+            # Macs with an Apple chip run arm64 simulators, Intel Macs x86_64.
+            lipo -create bin/libgodot.ios.template_release.arm64.simulator.a bin/libgodot.ios.template_release.x86_64.simulator.a -output ./ios/${{ inputs.external_status }}/templates/libgodot.ios.simulator.a
+            lipo -create bin/libgodot.ios.template_debug.arm64.simulator.a bin/libgodot.ios.template_debug.x86_64.simulator.a -output ./ios/${{ inputs.external_status }}/templates/libgodot.ios.debug.simulator.a
 
       - name: Create Template
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -322,7 +341,7 @@ jobs:
             camera="ios_xcode/libgodot_camera.ios.${config}.xcframework"
             if [ -d "$camera" ]; then
               cp "bin/libgodot_camera.ios.template_${config}.arm64.a" "$camera/ios-arm64/libgodot_camera.a"
-              cp "bin/libgodot_camera.ios.template_${config}.x86_64.simulator.a" "$camera/ios-arm64_x86_64-simulator/libgodot_camera.a"
+              lipo -create "bin/libgodot_camera.ios.template_${config}.x86_64.simulator.a" "bin/libgodot_camera.ios.template_${config}.arm64.simulator.a" -output "$camera/ios-arm64_x86_64-simulator/libgodot_camera.a"
             fi
           done
           cp -r deps/moltenvk/MoltenVK/MoltenVK.xcframework ios_xcode/
