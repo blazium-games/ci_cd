@@ -11,6 +11,7 @@ on:
       - ".github/workflows/template_deploy.yml"
       - ".github/workflows/editor_deploy.yml"
       - ".github/workflows/deploy_all.yml"
+      - ".github/workflows/blazium_games_deploy.yml"
       - ".github/workflows/release_script_check.yml"
 
 permissions:

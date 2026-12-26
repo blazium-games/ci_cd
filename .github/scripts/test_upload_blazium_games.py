@@ -1,6 +1,7 @@
 """Runs upload_blazium_games.sh with a stand-in chauffeur and curl. No network."""
 
 import io
+import json
 import os
 import pathlib
 import subprocess
@@ -126,6 +127,33 @@ class Upload(unittest.TestCase):
             self.assertNotEqual(code, 0, answer)
             self.assertIn("Build identity check failed", out)
             self.assertNotIn("addfiles --asset", log, "no file is uploaded")
+
+
+class ShowTarget(unittest.TestCase):
+    """The logs are public: only the state and the ids of the project may be printed."""
+
+    def show(self, answer):
+        done = subprocess.run(["bash", str(HERE / "show_upload_target.sh")], input=answer, capture_output=True, text=True, check=False)
+        return done.returncode, done.stdout, done.stdout + done.stderr
+
+    def test_prints_only_state_and_ids(self):
+        link = "https://cdn.example/cover.png?AWSAccessKeyId=EXAMPLE&Signature=SIGNED&Expires=1"
+        info = {"game_uid": "uid-1", "status": "release", "visibility": "draft", "builds": 91, "name": "Engine",
+                "url": link, "media": {"cover": link, "gallery": [{"url": link}]}, "limits": {"max": 1}}
+        for answer in ({"ok": True, "game": {"ok": True, "info": info}}, {"ok": True, "game": info}, {"ok": True} | info):
+            code, out, _ = self.show(json.dumps(answer))
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(out), {"ok": True, "game_uid": "uid-1", "status": "release", "visibility": "draft", "builds": 91})
+
+    def test_an_unreadable_answer_is_not_printed(self):
+        code, _, text = self.show("<html>SIGNED</html>")
+        self.assertEqual(code, 1)
+        self.assertNotIn("SIGNED", text)
+
+    def test_the_workflow_uses_it(self):
+        workflow = (HERE.parent / "workflows" / "blazium_games_deploy.yml").read_text(encoding="utf-8")
+        shown = [line.strip() for line in workflow.splitlines() if "INFO_JSON" in line]
+        self.assertEqual(shown, ["INFO_JSON=$(chauffeur info --json)", """printf '%s\\n' "$INFO_JSON" | bash .github/scripts/show_upload_target.sh"""])
 
 
 if __name__ == "__main__":
