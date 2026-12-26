@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import glob
+import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -135,6 +139,60 @@ class ReleaseSteps(unittest.TestCase):
         self.assertNotIn("continue-on-error", steps[check])
         self.assertLess(check, min(i for i, s in enumerate(steps) if re.search(r"do-spaces-action|upload-", s.get("uses", ""))))
 
+    def download(self, *names):
+        """Run the download step against a stand-in for Cerebro that also serves the archives."""
+        files = self.dir / "served"
+
+        class Server(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args):
+                super().__init__(*args, directory=files)
+
+            def do_GET(self):
+                if not self.path.startswith("/api/"):
+                    return super().do_GET()
+                url = f"http://127.0.0.1:{self.server.server_port}/{self.path.rsplit('/', 1)[1]}.tar.gz"
+                body = json.dumps({"success": True, "data": {"file_url": url, "completed_at": "now"}}).encode()
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        exclude = step("workflows/editor_deploy.yml", "deploy-editors", "Download and unpack the editors")["with"]["unpack_exclude"]
+        script = load("actions/cerebro-download-multi-build/action.yml")["runs"]["steps"][0]["run"]
+        for key, value in {"names": "\n".join(names), "folder": "downloads", "unpack_dir": "extracted", "run_id": "1",
+                           "cerebro_url": f"http://127.0.0.1:{server.server_port}", "cerebro_auth": "x"}.items():
+            script = script.replace("${{ inputs.%s }}" % key, value)
+        script = re.sub(r"\$\{\{ inputs\.\w+ \}\}", "", script)
+        return run(script, self.dir, UNPACK_EXCLUDE=exclude, GITHUB_OUTPUT="/dev/null")
+
+    @unittest.skipUnless(shutil.which("jq"), "needs jq")
+    def test_archives_are_unpacked_one_by_one_without_compiler_output(self):
+        self.put("bin/blazium.exe", "bin/blazium.pdb", "bin/blazium.debugsymbols", "bin/obj/core/a.o", "bin/build_deps/b.lib", "bin/GodotSharp/Api/c.dll")
+        (self.dir / "served").mkdir()
+        for name in ("one", "two"):
+            with tarfile.open(self.dir / f"served/{name}.tar.gz", "w:gz") as tar:
+                tar.add(self.dir / "bin", ".")
+        result = self.download("one", "two")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for name in ("one", "two"):
+            root = self.dir / "extracted" / name
+            self.assertEqual(sorted(f.relative_to(root).as_posix() for f in root.rglob("*") if f.is_file()), ["GodotSharp/Api/c.dll", "blazium.exe"])
+        self.assertEqual(list((self.dir / "downloads").iterdir()), [])
+        (self.dir / "served/two.tar.gz").write_bytes(b"not an archive")
+        self.assertNotEqual(self.download("one", "two").returncode, 0)
+
+    def test_the_paid_runner_is_only_used_on_request(self):
+        for path in (ROOT / "workflows").glob("*.yml"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if "release-builder" in line:
+                    self.assertIn("vars.RELEASE_RUNNER == 'paid'", line, path.name)
+
     def test_a_missing_editor_stops_the_release(self):
         found = step("workflows/editor_deploy.yml", "deploy-editors", "Refuse to publish an incomplete set of editors")
         self.put("e/a.zip", "e/b.zip")
@@ -144,6 +202,26 @@ class ReleaseSteps(unittest.TestCase):
     def test_a_failed_public_upload_is_never_ignored(self):
         for path in ("editor_deploy.yml", "template_deploy.yml", "deploy_all.yml"):
             self.assertNotIn("continue-on-error: ${{", (ROOT / "workflows" / path).read_text(encoding="utf-8"))
+        # curl only reports a refused upload with -f.
+        for path in ("workflows/template_deploy.yml", "actions/multi-do-upload/action.yml"):
+            for line in (ROOT / path).read_text(encoding="utf-8").splitlines():
+                if "-X PUT -T" in line:
+                    self.assertIn("curl -fsS --retry", line, path)
+
+    def test_a_refused_editor_upload_stops_the_version_announcement(self):
+        steps = load("actions/multi-do-upload/action.yml")["runs"]["steps"]
+        script = next(s for s in steps if s["name"] == "Upload Files to DigitalOcean Spaces")["run"]
+        script = script.replace("${{ inputs.files }}", "a.zip\nb.zip")
+        self.put("a.zip", "b.zip")
+        start = 'set -eo pipefail\ncurl() { echo "$*" >> sent; [ "$FAKE" = ok ]; }\n'
+        env = dict(SPACE="s", REGION="r", STORAGETYPE="STANDARD", KEY="k", SECRET="x", SPACE_PATH="release/1.0.0", ACL="private")
+        self.assertEqual(run(start + script, self.dir, FAKE="ok", **env).returncode, 0)
+        self.assertEqual(len((self.dir / "sent").read_text().splitlines()), 2)
+        self.assertNotEqual(run(start + script, self.dir, FAKE="refused", **env).returncode, 0)
+        announce = load("workflows/deploy_all.yml")["jobs"]["update-version"]["if"]
+        for job in ("editor-deploy", "template-deploy"):
+            self.assertIn(f"needs.{job}.result == 'skipped' ||", announce)
+            self.assertIn(f"(needs.{job}.result == 'success' && needs.{job}.outputs.deployed == 'true')", announce)
 
     def test_storefront_of_a_reused_run_keeps_the_templates(self):
         job = load("workflows/deploy_all.yml")["jobs"]["blazium-games-deploy"]["with"]

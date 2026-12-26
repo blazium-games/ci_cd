@@ -33,6 +33,14 @@ inputs:
     description: Channel used for the completed-asset fallback lookup.
     required: false
     default: ""
+  unpack_dir:
+    description: Folder to unpack each .tar.gz into, as <unpack_dir>/<name>. The archive is deleted afterwards. Empty keeps the archives.
+    required: false
+    default: ""
+  unpack_exclude:
+    description: Patterns (one per line) of files and folders that are not unpacked.
+    required: false
+    default: ""
 
 outputs:
   downloaded_files:
@@ -45,6 +53,8 @@ runs:
     - name: Process Build Names
       id: process_builds
       shell: bash
+      env:
+        UNPACK_EXCLUDE: ${{ inputs.unpack_exclude }}
       run: |
         # Parse input names as a YAML array
         NAMES=$(echo "${{ inputs.names }}" | awk NF)
@@ -79,6 +89,12 @@ runs:
         FILE_PATHS=()
 
         # Loop through each name and process
+        UNPACK_DIR="${{ inputs.unpack_dir }}"
+        EXCLUDES=()
+        while IFS= read -r PATTERN; do
+          [ -n "$PATTERN" ] && EXCLUDES+=("--exclude=$PATTERN")
+        done <<< "$(awk '{$1=$1} NF' <<< "$UNPACK_EXCLUDE")"
+
         while IFS= read -r NAME; do
           [ -n "$NAME" ] || continue
           echo "Processing build name: $NAME" >> $GITHUB_STEP_SUMMARY
@@ -168,6 +184,15 @@ runs:
           if [ $ATTEMPT -eq $MAX_RETRIES ]; then
             echo "Error: Max retries reached for $NAME." >> $GITHUB_STEP_SUMMARY
             FAILED_NAMES+=("$NAME")
+          elif [ -n "$UNPACK_DIR" ]; then
+            mkdir -p "$UNPACK_DIR/$NAME"
+            if tar -xzf "$FULL_PATH" -C "$UNPACK_DIR/$NAME" "${EXCLUDES[@]}"; then
+              echo "Unpacked $NAME. Free: $(df -h --output=avail "$UNPACK_DIR" | tail -1)" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "Error: Could not unpack $NAME." >> $GITHUB_STEP_SUMMARY
+              FAILED_NAMES+=("$NAME")
+            fi
+            rm -f "$FULL_PATH"
           fi
 
         done <<< "$NAMES"
