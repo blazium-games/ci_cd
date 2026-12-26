@@ -335,7 +335,7 @@ jobs:
         uses: dsaltares/fetch-gh-release-asset@1.1.2
         with:
           repo: godotengine/godot-angle-static
-          version: tags/chromium/6601.2
+          version: tags/chromium/${{ inputs.godot_line == '4.8' && '8118.1' || '6601.2' }}
           file: godot-angle-static-${{ matrix.arch == 'x86' && 'x86_32' || (matrix.arch == 'arm64' && 'arm64' || 'x86_64') }}-msvc-release.zip
           target: angle/angle.zip
 
@@ -348,7 +348,7 @@ jobs:
         uses: dsaltares/fetch-gh-release-asset@1.1.2
         with:
           repo: godotengine/godot-angle-static
-          version: tags/chromium/6601.2
+          version: tags/chromium/${{ inputs.godot_line == '4.8' && '8118.1' || '6601.2' }}
           file: godot-angle-static-arm64-llvm-release.zip
           target: angle/angle.zip
 
@@ -814,7 +814,7 @@ jobs:
         uses: dsaltares/fetch-gh-release-asset@1.1.2
         with:
           repo: godotengine/godot-angle-static
-          version: tags/chromium/6601.2
+          version: tags/chromium/${{ inputs.godot_line == '4.8' && '8118.1' || '6601.2' }}
           file: godot-angle-static-${{ matrix.arch == 'x86' && 'x86_32' || (matrix.arch == 'arm64' && 'arm64' || 'x86_64') }}-msvc-release.zip
           target: angle/angle.zip
 
@@ -827,7 +827,7 @@ jobs:
         uses: dsaltares/fetch-gh-release-asset@1.1.2
         with:
           repo: godotengine/godot-angle-static
-          version: tags/chromium/6601.2
+          version: tags/chromium/${{ inputs.godot_line == '4.8' && '8118.1' || '6601.2' }}
           file: godot-angle-static-arm64-llvm-release.zip
           target: angle/angle.zip
 
