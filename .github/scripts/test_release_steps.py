@@ -258,6 +258,10 @@ class WebEditorOnly(unittest.TestCase):
         self.assertLessEqual({"changelog-deploy", "update-version", "web-editor-deploy"}, release)
         self.assertNotIn("web-editor-deploy", self.jobs_that_run(["templates", "editors"]))
 
+    def test_the_changelog_ends_with_the_commit_that_was_built(self):
+        checkout = step("workflows/deploy_all.yml", "changelog-deploy", "Checkout")["with"]
+        self.assertEqual(checkout["ref"], "${{ inputs.build_sha }}")
+
 
 if __name__ == "__main__":
     unittest.main()
