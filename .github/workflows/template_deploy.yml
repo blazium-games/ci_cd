@@ -174,8 +174,8 @@ jobs:
     if: >
       needs.do-we-deploy-lol.outputs.proceed == 'true' ||
       needs.do-we-deploy-lol.outputs.proceed == true
-    runs-on:  
-      group: release-builder
+    # Standard runner, free in a public repository. Set the repository variable RELEASE_RUNNER to paid for the 8-core one.
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER == 'paid' && '{"group":"release-builder"}' || '"ubuntu-26.04"') }}
     name: Template Deploy
     steps:
       - name: Checkout Repository
@@ -220,7 +220,7 @@ jobs:
           docker-images: true
           swap-storage: true
 
-      - name: Download All Template Files
+      - name: Download and unpack the templates
         uses: ./.github/actions/cerebro-download-multi-build
         with:
           names: ${{ steps.artifacts.outputs.names }}
@@ -229,16 +229,21 @@ jobs:
           cerebro_url: ${{ secrets.CEREBRO_URL }}
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
           folder: ${{ github.workspace }}/downloads
+          # Unpacked one by one, without the compiler output. All of it at once needs more than 100 GB.
+          unpack_dir: ${{ github.workspace }}/extracted
+          unpack_exclude: |
+            obj
+            build_deps
+            .web_zip
+            *.debugsymbols
+            *.dSYM
+            *.sym
+            *.pdb
+            *.exp
+            *.lib
           version: ${{ inputs.new_version }}
           build_sha: ${{ inputs.build_sha }}
           deploy_type: ${{ inputs.external_status }}
-
-      - name: Uncompress Templates
-        uses: ./.github/actions/multi-uncompress-tar-gz
-        with:
-          names: ${{ steps.artifacts.outputs.names }}
-          input_dir: ${{ github.workspace }}/downloads
-          output_dir: ${{ github.workspace }}/extracted
 
       - name: Copy & Rename Web Templates
         if: steps.platforms.outputs.web == 'true'
@@ -388,6 +393,8 @@ jobs:
           # The screensaver and live wallpaper templates are optional, see the check above.
           grep -vE '\.(screensaver|livewallpaper)\.exe$' <<< "$TEMPLATES" | bash .github/scripts/check_files_exist.sh templates
           bash .github/scripts/check_files_exist.sh templates/mono <<< "$MONO_TEMPLATES"
+          # Everything that ships is in templates now.
+          rm -rf extracted downloads
 
       - name: Set up Python for the Web start check
         if: steps.platforms.outputs.web == 'true'

@@ -242,7 +242,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -278,8 +278,8 @@ jobs:
 
   build-editors-prod:
     name: "Prod-Editor: ${{ matrix.name }}"
-    runs-on:  
-      group: release-builder
+    # Standard runner, free in a public repository. Set the repository variable RELEASE_RUNNER to paid for the 8-core one.
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER == 'paid' && '{"group":"release-builder"}' || '"ubuntu-26.04"') }}
     needs: editor-check
     if: ${{ contains(github.event.client_payload.build_type, 'editors') && github.event.client_payload.production == true }}
     strategy:
@@ -410,7 +410,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -662,7 +662,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
@@ -697,8 +697,8 @@ jobs:
           cerebro_auth: ${{ secrets.BLAZIUM_AUTH }}
 
   build-templates-prod:
-    runs-on:  
-      group: "release-builder"
+    # Standard runner, free in a public repository. Set the repository variable RELEASE_RUNNER to paid for the 8-core one.
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER == 'paid' && '{"group":"release-builder"}' || '"ubuntu-26.04"') }}
     name: "Prod-Template: ${{ matrix.name }}"
     needs: template-check
     if: ${{ contains(github.event.client_payload.build_type, 'templates') && github.event.client_payload.production == true }}
@@ -877,7 +877,7 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
-          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz -C ./bin .
+          tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
