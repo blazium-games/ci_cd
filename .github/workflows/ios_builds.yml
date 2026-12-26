@@ -98,7 +98,7 @@ jobs:
 
           - name: Template/w MONO
             cache-name: ios-template-mono
-            sconsflags: ${{ github.event.client_payload.production && 'production=yes use_lto=no' || '' }}
+            sconsflags: module_mono_enabled=yes ${{ github.event.client_payload.production && 'production=yes use_lto=no' || '' }}
             mono: true
 
 
@@ -278,6 +278,19 @@ jobs:
           platform: ios
           target: template_debug
           tests: false
+
+      - name: Check the C# support of the libraries
+        if: ${{ steps.reuse.outputs.should_compile != 'false' && (matrix.mono) }}
+        run: |
+          # Without module_mono_enabled=yes the build passes, but C# games cannot run.
+          for lib in bin/libgodot.ios.template_*.a; do
+            count=$(nm "$lib" 2>/dev/null | grep -c CSharpLanguage || true)
+            echo "$lib: $count"
+            if [ "$count" -eq 0 ]; then
+              echo "::error::$lib has no C# support."
+              exit 1
+            fi
+          done
 
       - name: Save Godot build cache
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
