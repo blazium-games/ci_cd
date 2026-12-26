@@ -395,6 +395,15 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Pack the module of the mini-game host templates
+        if: steps.platforms.outputs.web == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/host-pack"
+          "$RUNNER_TEMP/host-pack/bin/pip" install -q brotli==1.2.1
+          "$RUNNER_TEMP/host-pack/bin/python" .github/scripts/pack_host_module.py templates/blazium_host_release.zip templates/blazium_host_debug.zip
+
       - name: Start a game with every Web template
         if: steps.platforms.outputs.web == 'true'
         shell: bash

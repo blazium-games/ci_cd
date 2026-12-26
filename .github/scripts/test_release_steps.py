@@ -9,8 +9,15 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
+try:
+    import brotli
+except ImportError:
+    brotli = None
+
+import pack_host_module
 from check_reused_run import problem
 from test_macos_templates_only import OTHERS, ROOT, action, condition, load, run_script
 
@@ -86,6 +93,35 @@ class ReleaseSteps(unittest.TestCase):
         web = self.templates()["web_new"].split()
         self.assertEqual(len(web), 10)
         self.assertLessEqual({"blazium_host_release.zip", "blazium_host_debug.zip"}, set(web))
+
+    def test_host_templates_are_packed_before_they_are_checked_and_published(self):
+        steps = load("workflows/template_deploy.yml")["jobs"]["deploy-templates"]["steps"]
+        names = [s.get("name", "") for s in steps]
+        pack = names.index("Pack the module of the mini-game host templates")
+        self.assertNotIn("continue-on-error", steps[pack])
+        self.assertLess(names.index("Refuse to publish an incomplete set of templates"), pack)
+        self.assertLess(pack, names.index("Start a game with every Web template"))
+        self.assertLessEqual({f"templates/{n}" for n in self.templates()["web_new"].split() if "host" in n},
+                             set(steps[pack]["run"].split()))
+
+    @unittest.skipUnless(brotli, "needs the Python package brotli")
+    def test_a_packed_host_module_must_match_its_module(self):
+        module = b"\0asm" + bytes(range(256)) * 50
+        good = self.dir / "good.zip"
+        with zipfile.ZipFile(good, "w") as archive:
+            archive.writestr("blazium.wasm", module)
+        self.assertEqual(pack_host_module.main([good]), 0)
+        with zipfile.ZipFile(good) as archive:
+            self.assertEqual(brotli.decompress(archive.read("blazium.wasm.br")), module)
+            self.assertEqual(archive.read("blazium.wasm"), module)
+        wrong = self.dir / "wrong.zip"
+        with zipfile.ZipFile(wrong, "w") as archive:
+            archive.writestr("blazium.wasm", module)
+            archive.writestr("blazium.wasm.br", brotli.compress(b"another build"))
+        empty = self.dir / "empty.zip"
+        zipfile.ZipFile(empty, "w").close()
+        for template in (wrong, empty):
+            self.assertEqual(pack_host_module.main([template]), 1)
 
     def test_every_web_template_is_built_in_both_channels(self):
         jobs = load("workflows/web_builds.yml")["jobs"]
