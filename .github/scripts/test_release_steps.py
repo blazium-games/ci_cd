@@ -290,6 +290,7 @@ class WebEditorOnly(unittest.TestCase):
             expr = expr.replace("github.event.client_payload.deploy", "deploy").replace("inputs.external_status", repr(channel))
             expr = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m[1]]), expr)
             expr = re.sub(r"needs\.[\w-]+\.outputs\.deployed", "'true'", expr)
+            expr = re.sub(r"needs\.[\w-]+\.outputs\.catch_up", "''", expr)
             expr = re.sub(r"github\.event\.client_payload\.(\w+)", "''", expr)
             expr = re.sub(r"!(?!=)", " not ", expr).replace("&&", " and ").replace("||", " or ").replace("true", "True").replace("'True'", "'true'")
             scope = {"deploy": deploy, "contains": lambda items, item: item in items, "join": lambda items, by: by.join(items),

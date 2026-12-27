@@ -123,6 +123,20 @@ upload_staged_dir() {
     return 0
   fi
 
+  # The files of a build are sent last, so a build that has files is complete.
+  # A list that cannot be read stops the upload: a second copy is worse than none.
+  local listed present
+  listed=$("$CHAUFFEUR_BIN" builds list --version "$version" --os "$os_name" --arch "$arch" --channel "$channel" --page-size 100 --json)
+  present=$(printf '%s' "$listed" | jq -rn --arg app "$app_id" \
+    'input | if (.builds | type) != "array" then error("no list of builds") else . end
+     | [.builds[] | select((.app // "") == $app and ((.files // []) | length) > 0)][0].build_id // empty')
+  if [[ -n "$present" ]]; then
+    echo "Already on blazium.games, not uploaded again: ${label}"
+    echo "- **${app_id:-main}** (${os_name}/${arch}, channel \`${channel}\`, v\`${version}\`): already there, not uploaded again" >> "$SUMMARY_FILE"
+    UPLOADED_COUNT=$((UPLOADED_COUNT + 1))
+    return 0
+  fi
+
   echo "Registering build for ${label}..."
   local build_json
   local -a args=(build --asset "${meta_dir}/build.yml" --json)
