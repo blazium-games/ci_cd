@@ -34,7 +34,7 @@ runs:
 
         # Loop through each file and compute checksum
         for FILE in "$CHECKSUM_DIR"/*; do
-          if [ -f "$FILE" ]; then
+          if [ -f "$FILE" ] && [ "$FILE" != "$CHECKSUM_FILE" ]; then
             FILENAME=$(basename "$FILE")
             CHECKSUM=$(sha512sum "$FILE" | awk '{print $1}')
             echo "$FILENAME $CHECKSUM" >> "$CHECKSUM_FILE"

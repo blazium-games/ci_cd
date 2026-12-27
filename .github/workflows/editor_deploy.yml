@@ -472,11 +472,6 @@ jobs:
           FILES: ${{ steps.artifacts.outputs.github_files }}
         run: bash .github/scripts/check_files_exist.sh <<< "$FILES"
 
-      - name: Generate Checksums for Editors
-        uses: ./.github/actions/checksum-txt-generator
-        with:
-          directory: ${{ github.workspace }}/editors
-
       - name: Generate JSON with File Info and Checksums
         shell: bash
         env:

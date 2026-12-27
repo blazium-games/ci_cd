@@ -257,6 +257,41 @@ jobs:
           mv ci_cd_repo/cicd ./
           rm -rf ci_cd_repo
 
+      # Only this job sees the complete release, including single-platform reruns.
+      - name: Generate SHA-256 checksums for the uploaded release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_URL: ${{ needs.changelog-deploy.outputs.release_url }}
+        run: |
+          set -eo pipefail
+          [[ "$UPLOAD_URL" =~ /releases/([0-9]+)/assets ]]
+          endpoint="repos/blazium-games/blazium/releases/${BASH_REMATCH[1]}/assets?per_page=100"
+          gh api --paginate --slurp "$endpoint" | python3 .github/scripts/release_checksums.py > checksum.txt
+          echo "ASSETS_ENDPOINT=$endpoint" >> "$GITHUB_ENV"
+
+      - name: Attach checksums to the GitHub release
+        uses: ./.github/actions/upload-github-release
+        with:
+          GITHUB_TOKEN: ${{ secrets.PRIVATE_GITHUB_PAT }}
+          UPLOAD_URL: ${{ needs.changelog-deploy.outputs.release_url }}
+          FILES: checksum.txt
+
+      - name: Verify checksum coverage before publishing the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eo pipefail
+          gh api --paginate --slurp "$ASSETS_ENDPOINT" | python3 .github/scripts/release_checksums.py --verify checksum.txt
+
+      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
+        with:
+          access_key: ${{ secrets.DO_ACCESS_KEY }}
+          secret_key: ${{ secrets.DO_SECRET_KEY }}
+          space_name: ${{ secrets.DO_SPACE_NAME }}
+          space_region: ${{ secrets.DO_SPACE_REGION }}
+          source: checksum.txt
+          out_dir: ${{ inputs.external_status }}/${{ inputs.new_version }}
+
       - name: Update Cerebro of new Version
         id: new_version
         uses: ./.github/actions/cerebro-update-version

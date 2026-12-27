@@ -50,8 +50,8 @@ flowchart TB
 2. **Version.** [`runner.yml`](.github/workflows/runner.yml) reads the engine's `version.py` and works out the next version, the channel and the engine line. 0.6.x and 0.7.x build `blazium-dev` (Godot 4.3); 0.8.x and 0.9.x build `blazium_4.8` (Godot 4.8).
 3. **Build.** Each platform workflow compiles its matrix. A finished build is packed as a `tar.gz`, uploaded to DigitalOcean Spaces, and registered with **Cerebro**, the build-tracking service. Cerebro remembers what's already been built for a version and commit, so a rerun (or `run_id` reuse) skips work that's already done.
 4. **Deploy.** [`deploy_all.yml`](.github/workflows/deploy_all.yml) pulls the builds back from Cerebro and runs the deploys you asked for:
-   - **[Editor deploy](.github/workflows/editor_deploy.yml):** signs the Windows editors, zips every editor, writes `checksum.txt` and `editors.json`, and uploads to the CDN, the GitHub release and itch.io.
-   - **[Template deploy](.github/workflows/template_deploy.yml):** renames each template to the file name the editor expects, builds the `.tpz` bundles plus per-file downloads, and writes `checksum.txt`, `template_files.json` and `details.json` (the mirror list the editor's template manager reads).
+   - **[Editor deploy](.github/workflows/editor_deploy.yml):** signs the Windows editors, zips every editor, writes `editors.json`, and uploads to the CDN, the GitHub release and itch.io.
+   - **[Template deploy](.github/workflows/template_deploy.yml):** renames each template to the file name the editor expects, builds the `.tpz` bundles plus per-file downloads, and writes `template_files.json` and `details.json` (the mirror list the editor's template manager reads).
    - **[Walled gardens](.github/workflows/walledgardens_deploy.yml):** the macOS editor as a signed installer for the Mac App Store.
    - **[Blazium Games](.github/workflows/blazium_games_deploy.yml):** uploads the release's editors and templates to the engine's store page. [Hub publication and recovery](https://github.com/blazium-games/blazium-hub/actions/workflows/publish-store.yml) run in the Hub repository, where the signed runtime and sealed symbols can be verified together.
 
@@ -63,7 +63,7 @@ flowchart TB
 | macOS editor | Signed with a Developer ID certificate, notarized by Apple, and stapled, during the macOS build. |
 | Mac App Store build | Re-signed with the distribution identity and packaged with `productbuild`. |
 | Android | Release APKs are signed with the Blazium keystore. |
-| Every file | `checksum.txt` next to each release on the CDN lists a **SHA-512** for every file, for example [0.9.83](https://cdn.blazium.app/release/0.9.83/checksum.txt). `editors.json` and `template_files.json` also carry a SHA-256 per file, which `blazium-cli` checks after downloading. |
+| Every file | After the uploads, the version job publishes `checksum.txt` to GitHub and the CDN using GitHub’s SHA-256 digests. Run `sha256sum -c --ignore-missing checksum.txt` alongside the downloaded assets. Older CDN lists use filename-first SHA-512 entries. `editors.json` and `template_files.json` also carry a SHA-256 per file, which `blazium-cli` checks after downloading. |
 | Export templates | Not code-signed, on purpose. Exporting rewrites the template's resources and embeds the game data, which would break a signature anyway. Sign your game when you export it (the Windows export preset's `codesign/*` options). |
 
 To check a download on Windows:
