@@ -53,6 +53,30 @@ def smoke_native(path):
             raise RuntimeError("The game did not finish the reporting checks")
 
 
+def assert_crash_reporter_flag():
+    script = CI_ROOT / ".github/actions/godot-build/crash_reporter_flag.py"
+    config = """def can_build(env, platform):
+    return platform in {platforms} and not env.editor_build and bool(env.get("crash_reporter", False))
+"""
+    engines = {
+        "without the module": (None, {"macos": "", "android": ""}),
+        "with Windows and Linux only": (("windows", "linuxbsd"), {"macos": "", "android": ""}),
+        "with Android": (("windows", "linuxbsd", "android"), {"macos": "", "android": "crash_reporter=yes"}),
+        "with macOS and Android": (("windows", "linuxbsd", "macos", "android"),
+                                   {"macos": "crash_reporter=yes", "android": "crash_reporter=yes"}),
+    }
+    for name, (platforms, expected) in engines.items():
+        with tempfile.TemporaryDirectory() as engine:
+            if platforms:
+                module = Path(engine) / "modules/crash_reporter"
+                module.mkdir(parents=True)
+                (module / "config.py").write_text(config.replace("{platforms}", repr(platforms)), encoding="utf-8")
+            for platform, flag in expected.items():
+                found = subprocess.check_output([sys.executable, str(script), platform], cwd=engine, text=True).strip()
+                if found != flag:
+                    raise RuntimeError(f"An engine {name} gives {found!r} for {platform}, expected {flag!r}")
+
+
 def assert_template_flags():
     action = (CI_ROOT / ".github/actions/godot-build/action.yml").read_text(encoding="utf-8")
     arms = dict(re.findall(r"^\s+([a-z0-9_|]+)\) TEMPLATE_MODULES=\"([^\"]+)\" ;;", action, re.M))
@@ -68,8 +92,12 @@ def assert_template_flags():
     extra = sorted(set(enabled) - set(TEMPLATE_FLAGS))
     if extra:
         raise RuntimeError("Unexpected template platforms in godot-build: " + ", ".join(extra))
-    if "crash_reporter=yes" in enabled.get("macos", "") or "crash_reporter=yes" in enabled.get("android", "") or "crash_reporter=yes" in enabled.get("ios", "") or "crash_reporter=yes" in enabled.get("visionos", "") or "crash_reporter=yes" in enabled.get("web", ""):
-        raise RuntimeError("crash_reporter is desktop-only and must stay off macos, android, ios, visionos, and web templates")
+    for platform in ("macos", "android", "ios", "visionos", "web"):
+        if "crash_reporter=yes" in enabled[platform]:
+            raise RuntimeError(f"crash_reporter must not be fixed for {platform}; on macos and android the engine decides")
+    if not re.search(r"^\s+macos\|android\)\n\s+crash_reporter=.*crash_reporter_flag\.py", action, re.M):
+        raise RuntimeError("godot-build does not ask the engine for the crash reporter on macos and android")
+    assert_crash_reporter_flag()
     windows = (CI_ROOT / ".github/workflows/windows_builds.yml").read_text(encoding="utf-8")
     if "extra_suffix=screensaver" in windows or "extra_suffix=livewallpaper" in windows:
         raise RuntimeError("Windows flavored templates already append their suffix; extra_suffix doubles the file name")

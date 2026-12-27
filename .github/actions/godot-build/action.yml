@@ -61,13 +61,20 @@ runs:
         fi
 
         # Make the modules available without baking editor identity,
-        # endpoints or runtime consent into a game. Breakpad is desktop only.
+        # endpoints or runtime consent into a game. Web and iOS have no crash reporter.
         TEMPLATE_MODULES=""
         case "${{ inputs.target }}" in
           template_debug|template_release)
             case "${{ inputs.platform }}" in
               windows|linuxbsd) TEMPLATE_MODULES="crash_reporter=yes analytics=yes" ;;
               web|macos|android|ios|visionos) TEMPLATE_MODULES="analytics=yes" ;;
+            esac
+            # Older engines have no crash reporter for these two, so the engine decides.
+            case "${{ inputs.platform }}" in
+              macos|android)
+                crash_reporter="$(python3 "$GITHUB_ACTION_PATH/crash_reporter_flag.py" "${{ inputs.platform }}")"
+                TEMPLATE_MODULES="$crash_reporter $TEMPLATE_MODULES"
+                ;;
             esac
             ;;
         esac
