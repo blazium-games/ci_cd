@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode python3-brotli
       - run: |
+          python3 .github/scripts/test_release_checksums.py -v
           python3 .github/scripts/test_release_steps.py -v
           python3 .github/scripts/test_upload_blazium_games.py -v
           python3 .github/scripts/test_fetch_crash_reporter_templates.py -v

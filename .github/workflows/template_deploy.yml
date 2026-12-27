@@ -891,11 +891,6 @@ jobs:
             exit 1
           fi
 
-      - name: Generate Checksums for Packaged Templates
-        uses: ./.github/actions/checksum-txt-generator
-        with:
-          directory: ${{ github.workspace }}/export
-
       - name: Upload Template Release Assets
         id: template-upload
         uses: ./.github/actions/upload-github-release
@@ -1046,15 +1041,6 @@ jobs:
           echo "Generated JSON file: $OUTPUT_FILE" >> $GITHUB_STEP_SUMMARY
           echo "Contents:" >> $GITHUB_STEP_SUMMARY
           cat "$OUTPUT_FILE" >> $GITHUB_STEP_SUMMARY
-
-      - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
-        with:
-          access_key: ${{ secrets.DO_ACCESS_KEY }}
-          secret_key: ${{ secrets.DO_SECRET_KEY }}
-          space_name: ${{ secrets.DO_SPACE_NAME }}
-          space_region: ${{ secrets.DO_SPACE_REGION }}
-          source: export/checksum.txt
-          out_dir: ${{ inputs.external_status }}/${{ inputs.new_version }}
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
         with:
