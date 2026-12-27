@@ -1,6 +1,6 @@
 # Private native release symbols
 
-Use this action for the Editor, desktop export templates and the runtime used to export a first-party app. It expects the native image and its debug companion in one output directory. For Android it expects the folder with one `libgodot_android.so` for each processor before Gradle strips them. The release gate then opens the APKs, `android_source.zip` and the AAR files in it, and stops when a library has no sealed symbols or still has debug information. An empty release, a missing companion, a mismatched identifier or a file with no source lines stops the build.
+Use this action for the Editor, desktop export templates and the runtime used to export a first-party app. It expects the native image and its debug companion in one output directory. For Android it expects the folder with one `libgodot_android.so` for each processor before Gradle strips them. The release gate then opens the APKs, `android_source.zip` and the AAR files in it, and stops when a library has no sealed symbols or still has debug information. The six files of the Android editor are left out by their exact names, because its build keeps no debug information. An empty release, a missing companion, a mismatched identifier or a file with no source lines stops the build.
 
 ## Release configuration
 

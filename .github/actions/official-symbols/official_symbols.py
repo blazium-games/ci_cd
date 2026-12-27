@@ -390,6 +390,11 @@ def is_android_package(name):
     return name.endswith((".apk", ".aab", ".aar")) or name == "android_source.zip"
 
 
+def is_android_editor(name):
+    """The published files of the Android editor. Its build keeps no debug information, so there is nothing to seal."""
+    return re.fullmatch(r"BlaziumEditor_v\d+\.\d+\.\d+_android(\.meta|\.pico)?\.(apk|aab)", name, re.ASCII) is not None
+
+
 def android_libraries(package, work, depth=0):
     """Extract the engine library of every processor from an Android template."""
     require(depth <= 1, "Unexpected nested Android package")
@@ -422,6 +427,8 @@ def packaged_binaries(path, work, depth=0):
         if item.is_symlink():
             continue
         lower = item.name.lower()
+        if is_android_editor(item.name):
+            continue
         if is_android_package(lower):
             yield from android_libraries(item, work)
         elif lower.endswith(".tpz") or (lower.endswith(".zip") and "macos" in lower):
