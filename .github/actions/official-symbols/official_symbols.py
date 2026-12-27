@@ -247,7 +247,7 @@ def mach_identities(binary):
         return result
 
 
-def check_file(source, expected, output=None):
+def check_file(source, expected, output=None, *, require_cfi=False):
     require(0 < source.stat().st_size <= MAX_SYMBOL_BYTES, "Empty or oversized symbol file")
     with source.open("rb") as f:
         header = f.readline(1024)
@@ -257,7 +257,7 @@ def check_file(source, expected, output=None):
         require(re.fullmatch(r"[\w.+-]{1,255}", parts[4], re.ASCII) and ".." not in parts[4], "Unsafe symbol module")
         if output:
             output.write(header)
-        has_function = has_file = has_line = False
+        has_function = has_file = has_line = has_cfi = False
         for line in f:
             if line.startswith(b"MODULE "):
                 raise ReleaseError("Concatenated symbols are not supported")
@@ -270,12 +270,15 @@ def check_file(source, expected, output=None):
                 continue
             if line.startswith(b"INFO "):
                 continue
+            if not has_cfi and line.startswith(b"STACK CFI INIT "):
+                has_cfi = True
             if line.startswith(b"FUNC "):
                 has_function = True
             if not has_line and re.fullmatch(rb"[a-fA-F0-9]+ [a-fA-F0-9]+ [1-9][0-9]* [0-9]+\r?\n", line):
                 has_line = True
             if output:
                 output.write(line)
+        require(not require_cfi or has_cfi, "Linux symbols lack call frame information")
         require(has_function and has_file and has_line, "Symbol file has no usable functions and source lines")
 
 
@@ -308,10 +311,20 @@ def stage(binary, destination, certificate, tool, companion=None):
             raw = Path(tmp) / "input.sym"
             clean = Path(tmp) / "private.sym"
             extra = ["--arch", arch] if arch not in ("linux", "windows") else []
-            execute(tool, *extra, "--output", raw, source)
+            # objcopy --only-keep-debug leaves .eh_frame in the stripped ELF.
+            # dump_syms combines inputs with the same ID. Android already uses
+            # its unstripped library as the only input.
+            split_elf = arch == "linux" and source != binary
+            inputs = [source]
+            if split_elf:
+                require(identities(source) == expected, "Linux debug companion does not match the shipped binary")
+                inputs.append(binary)
+                extra.append("--check-cfi")
+            execute(tool, *extra, "--output", raw, *inputs)
+            require(raw.is_file(), "Converter did not write a symbol file")
             with clean.open("wb") as out:
-                check_file(raw, identity, out)
-            check_file(clean, identity)
+                check_file(raw, identity, out, require_cfi=split_elf)
+            check_file(clean, identity, require_cfi=split_elf)
             target = destination / (hashlib.sha256(identity.encode()).hexdigest() + ".cms")
             execute(openssl(), "cms", "-encrypt", "-binary", "-aes-256-gcm", "-outform", "DER",
                     "-in", clean, "-out", target, "-recip", certificate,
