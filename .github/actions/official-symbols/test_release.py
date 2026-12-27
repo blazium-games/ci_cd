@@ -28,6 +28,7 @@ def compile_fixture(root):
             symbols.execute("cc", "-g", "-O0", "-Wl,--build-id=sha1", source, "-o", image)
             symbols.execute("objcopy", "--only-keep-debug", image, str(image) + ".debugsymbols")
             symbols.execute("strip", "--strip-debug", "--strip-unneeded", image)
+            symbols.execute("objcopy", "--add-gnu-debuglink=" + str(image) + ".debugsymbols", image)
         else:
             # Keep the object until dsymutil has read the linker debug map.
             obj = root / "symbol_fixture.o"
@@ -56,6 +57,19 @@ class ReleaseCheck(unittest.TestCase):
             data = symbol.read_bytes()
             self.assertTrue(b"named_frame" in data and b"symbol_fixture.c" in data)
             self.assertFalse(str(root).encode() in data)
+            if platform.system() == "Linux":
+                # Reproduce the former one-input conversion on the same fixture.
+                before = root / "companion-only.sym"
+                symbols.execute(converter, "--output", before, str(binary) + ".debugsymbols")
+                symbols.check_file(before, digest)
+                with self.assertRaisesRegex(symbols.ReleaseError, "call frame information"):
+                    symbols.check_file(before, digest, require_cfi=True)
+                # Check the actual function, not just an unrelated startup rule.
+                records = [line.split() for line in data.splitlines()]
+                address, = [int(row[1], 16) for row in records if row[:1] == [b"FUNC"] and row[-1] == b"named_frame"]
+                ranges = [(int(row[3], 16), int(row[4], 16)) for row in records if row[:3] == [b"STACK", b"CFI", b"INIT"]]
+                self.assertTrue(any(start <= address < start + size for start, size in ranges))
+                print(f"Linux fixture: 0 CFI ranges from the companion alone, {len(ranges)} after combining, named_frame covered")
             with self.assertRaises(symbols.ReleaseError):
                 symbols.check_file(symbol, digest + "1")
             with self.assertRaises(symbols.ReleaseError):
