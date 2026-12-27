@@ -1,6 +1,6 @@
 """Print crash_reporter=yes if the engine in the current folder has the module for this platform.
 
-macOS and Android got the module later than Windows and Linux. An older engine
+macOS, Android and iOS got the module later than Windows and Linux. An older engine
 must still build, so ask the engine itself: modules/crash_reporter/config.py.
 """
 from pathlib import Path

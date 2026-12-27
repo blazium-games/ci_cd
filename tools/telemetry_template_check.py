@@ -59,11 +59,12 @@ def assert_crash_reporter_flag():
     return platform in {platforms} and not env.editor_build and bool(env.get("crash_reporter", False))
 """
     engines = {
-        "without the module": (None, {"macos": "", "android": ""}),
+        "without the module": (None, {"macos": "", "android": "", "ios": ""}),
         "with Windows and Linux only": (("windows", "linuxbsd"), {"macos": "", "android": ""}),
         "with Android": (("windows", "linuxbsd", "android"), {"macos": "", "android": "crash_reporter=yes"}),
         "with macOS and Android": (("windows", "linuxbsd", "macos", "android"),
-                                   {"macos": "crash_reporter=yes", "android": "crash_reporter=yes"}),
+                                   {"macos": "crash_reporter=yes", "android": "crash_reporter=yes", "ios": ""}),
+        "with iOS": (("windows", "linuxbsd", "macos", "android", "ios"), {"ios": "crash_reporter=yes"}),
     }
     for name, (platforms, expected) in engines.items():
         with tempfile.TemporaryDirectory() as engine:
@@ -94,9 +95,9 @@ def assert_template_flags():
         raise RuntimeError("Unexpected template platforms in godot-build: " + ", ".join(extra))
     for platform in ("macos", "android", "ios", "visionos", "web"):
         if "crash_reporter=yes" in enabled[platform]:
-            raise RuntimeError(f"crash_reporter must not be fixed for {platform}; on macos and android the engine decides")
-    if not re.search(r"^\s+macos\|android\)\n\s+crash_reporter=.*crash_reporter_flag\.py", action, re.M):
-        raise RuntimeError("godot-build does not ask the engine for the crash reporter on macos and android")
+            raise RuntimeError(f"crash_reporter must not be fixed for {platform}; on macos, android and ios the engine decides")
+    if not re.search(r"^\s+macos\|android\|ios\)\n\s+crash_reporter=.*crash_reporter_flag\.py", action, re.M):
+        raise RuntimeError("godot-build does not ask the engine for the crash reporter on macos, android and ios")
     assert_crash_reporter_flag()
     windows = (CI_ROOT / ".github/workflows/windows_builds.yml").read_text(encoding="utf-8")
     if "extra_suffix=screensaver" in windows or "extra_suffix=livewallpaper" in windows:
