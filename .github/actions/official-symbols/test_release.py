@@ -92,6 +92,60 @@ class ReleaseCheck(unittest.TestCase):
             with self.assertRaises(symbols.ReleaseError):
                 symbols.process_package(binary, bundles, key, root / "damaged")
 
+    @unittest.skipUnless(platform.system() == "Linux", "needs an ELF compiler")
+    def test_android_templates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            cert, key = root / "recipient.pem", root / "key.pem"
+            symbols.execute(symbols.openssl(), "req", "-newkey", "rsa:3072", "-nodes", "-x509", "-sha256", "-days", "1",
+                            "-subj", "/CN=Fixture", "-keyout", key, "-out", cert)
+            packed = {}
+            for number, abi in enumerate(("arm64-v8a", "x86_64")):
+                library = root / "libs" / "release" / abi / symbols.ANDROID_LIBRARY
+                library.parent.mkdir(parents=True)
+                source = root / (abi + ".c")
+                source.write_text("int named_frame(int x) { return x + " + str(number) + "; }\n")
+                symbols.execute("cc", "-g", "-shared", "-fPIC", "-Wl,--build-id=sha1", source, "-o", library)
+                packed[abi] = root / (abi + ".so")
+                symbols.execute("strip", "--strip-unneeded", library, "-o", packed[abi])
+            bundles, tool = root / "bundles", symbols.converter(root)
+            libraries = symbols.select_native(root / "libs")
+            self.assertEqual(len(libraries), 2)
+            for library in libraries:
+                symbols.stage(library, bundles, cert, tool)
+
+            def pack(name, entries):
+                with zipfile.ZipFile(root / name, "w") as archive:
+                    for entry, file in entries.items():
+                        archive.write(file, entry)
+                return root / name
+
+            both = {"lib/" + abi + "/" + symbols.ANDROID_LIBRARY: file for abi, file in packed.items()}
+            templates = root / "templates"
+            templates.mkdir()
+            shutil.move(pack("android_release.apk", both), templates)
+            aar = pack("godot-lib.template_release.aar", {"jni/x86_64/" + symbols.ANDROID_LIBRARY: packed["x86_64"]})
+            shutil.move(pack("android_source.zip", {"libs/release/" + aar.name: aar}), templates)
+            self.assertEqual(len(list(symbols.packaged_binaries(templates, root))), 3)
+            symbols.process_package(templates, bundles, key, root / "verified")
+            self.assertEqual(len(list((root / "verified").glob("*.sym"))), 2)
+            tpz = pack("templates.tpz", {"templates/" + file.name: file for file in templates.iterdir()})
+            symbols.process_package(tpz, bundles, key, root / "archive")
+            self.assertEqual(len(list((root / "archive").glob("*.sym"))), 2)
+
+            unstripped = pack("android_debug.apk", {"lib/x86_64/" + symbols.ANDROID_LIBRARY: libraries[1]})
+            with self.assertRaisesRegex(symbols.ReleaseError, "debug information"):
+                symbols.process_package(unstripped, bundles, key, root / "unstripped")
+            with self.assertRaisesRegex(symbols.ReleaseError, "no engine library"):
+                symbols.process_package(pack("android_debug.apk", {"assets/a": source}), bundles, key, root / "none")
+            removed = symbols.hashlib.sha256(symbols.identities(packed["arm64-v8a"])["linux"].encode()).hexdigest()
+            (bundles / (removed + ".cms")).unlink()
+            with self.assertRaisesRegex(symbols.ReleaseError, "no sealed symbols"):
+                symbols.process_package(templates, bundles, key, root / "missing")
+            shutil.copy(libraries[0], libraries[1])
+            with self.assertRaisesRegex(symbols.ReleaseError, "same build ID"):
+                symbols.select_native(root / "libs")
+
     def test_tool_errors(self):
         keys = {"BLAZIUM_ACCESS_TOKEN": "short-token", "BLAZIUM_SECRET_KEY": "s3cr3t"}
 

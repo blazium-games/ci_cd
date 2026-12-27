@@ -19,6 +19,7 @@ import uuid
 import zipfile
 
 MAX_SYMBOL_BYTES = 512 << 20
+ANDROID_LIBRARY = "libgodot_android.so"
 VERSION = "2.3.9"
 TOOLS = {
     ("Windows", "x86_64"): ("x86_64-pc-windows-msvc.zip", "bdf48486220708808a3e00aec78856ee1cce096189d47a1e2cb1c635f93bacc7"),
@@ -285,7 +286,8 @@ def source_for(binary, arch, override=None):
         local = binary.with_suffix(".pdb")
         return local if local.exists() else Path(str(binary) + ".pdb")
     if arch == "linux":
-        return Path(str(binary) + ".debugsymbols")
+        # The Android build strips a copy later. The library itself still has everything.
+        return binary if binary.name == ANDROID_LIBRARY else Path(str(binary) + ".debugsymbols")
     return Path(str(binary) + ".dSYM") / "Contents" / "Resources" / "DWARF" / binary.name
 
 
@@ -332,6 +334,12 @@ def unseal(binary, bundles, key, output):
 
 
 def select_native(folder):
+    # One library for each processor, in release/<abi> and debug/<abi>.
+    libraries = sorted(folder.rglob(ANDROID_LIBRARY))
+    if libraries:
+        builds = {identity for library in libraries for identity in identities(library).values()}
+        require(len(builds) == len(libraries), "Two Android libraries have the same build ID")
+        return libraries
     candidates = []
     for binary in sorted(folder.glob("blazium.*")):
         name = binary.name.lower()
@@ -358,6 +366,53 @@ def move_raw_outside_package(folder, quarantine):
             shutil.move(str(file), str(destination))
 
 
+def has_debug_info(binary):
+    """Whether an ELF file still has DWARF sections. They must not reach a public package."""
+    with binary.open("rb") as f:
+        head = f.read(64)
+        wide = head[4] == 2
+        table, = struct.unpack_from("<Q" if wide else "<I", head, 40 if wide else 32)
+        size, count, names = struct.unpack_from("<HHH", head, 58 if wide else 46)
+        if not count:
+            return False
+
+        def section(index):
+            f.seek(table + index * size)
+            row = f.read(size)
+            return struct.unpack_from("<QQ" if wide else "<II", row, 24 if wide else 16)
+
+        offset, length = section(names)
+        f.seek(offset)
+        return b".debug_info\0" in f.read(length)
+
+
+def is_android_package(name):
+    return name.endswith((".apk", ".aab", ".aar")) or name == "android_source.zip"
+
+
+def android_libraries(package, work, depth=0):
+    """Extract the engine library of every processor from an Android template."""
+    require(depth <= 1, "Unexpected nested Android package")
+    found = False
+    with zipfile.ZipFile(package) as archive:
+        for entry in archive.infolist():
+            leaf = Path(entry.filename.replace("\\", "/")).name
+            if leaf != ANDROID_LIBRARY and not leaf.lower().endswith(".aar"):
+                continue
+            require(0 < entry.file_size <= 2 << 30, "Oversized or empty Android library")
+            with tempfile.TemporaryDirectory(dir=work) as tmp:
+                target = Path(tmp) / leaf
+                with archive.open(entry) as source, target.open("wb") as out:
+                    shutil.copyfileobj(source, out)
+                if leaf != ANDROID_LIBRARY:
+                    yield from android_libraries(target, tmp, depth + 1)
+                else:
+                    require(not has_debug_info(target), "An Android package still has debug information")
+                    yield target
+                found = True
+    require(found, "An Android package has no engine library")
+
+
 def packaged_binaries(path, work, depth=0):
     if path.is_dir():
         files = sorted(p for p in path.rglob("*") if p.is_file())
@@ -367,13 +422,22 @@ def packaged_binaries(path, work, depth=0):
         if item.is_symlink():
             continue
         lower = item.name.lower()
-        if lower.endswith(".tpz") or (lower.endswith(".zip") and "macos" in lower):
+        if is_android_package(lower):
+            yield from android_libraries(item, work)
+        elif lower.endswith(".tpz") or (lower.endswith(".zip") and "macos" in lower):
             require(depth <= 1, "Unexpected nested template archive")
             with zipfile.ZipFile(item) as package:
                 for entry in package.infolist():
                     normalized = entry.filename.replace("\\", "/").lower()
                     leaf = Path(normalized).name
                     if "_console." in leaf or ".console." in leaf:
+                        continue
+                    if is_android_package(leaf):
+                        with tempfile.TemporaryDirectory(dir=work) as tmp:
+                            target = Path(tmp) / leaf
+                            with package.open(entry) as source, target.open("wb") as out:
+                                shutil.copyfileobj(source, out)
+                            yield from android_libraries(target, tmp)
                         continue
                     mac = "/contents/macos/" in normalized
                     if entry.is_dir() or not (leaf.startswith(("windows_", "linux_", "linuxbsd_")) or leaf == "macos.zip" or mac):

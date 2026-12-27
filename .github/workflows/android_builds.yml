@@ -47,6 +47,11 @@ env:
   BLAZIUM_BASE_BRANCH: ${{ github.event.client_payload.branch || 'blazium_4.8' }}
   EDITOR_BUILD_ID: ${{ inputs.build_sha }}
   SCONSFLAGS: verbose=yes warnings=no progress=no swappy=yes ${{ github.event.client_payload.production && 'production=yes' || '' }}
+  # For the templates. The symbols stay inside libgodot_android.so until Gradle packs a stripped copy.
+  # Not separate_debug_symbols: it writes them to bin, and that folder is published.
+  # The template jobs keep no build cache: with debug information it has 13 GB per job, and all caches of
+  # this repository share 10 GB. A full build of the 8 libraries takes about 2.5 hours on a standard runner.
+  DEBUG_SCONSFLAGS: debug_symbols=yes debug_paths_relative=yes
   BUILD_TYPE: ${{ inputs.external_status }}
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -1038,13 +1043,6 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: amyu/setup-android@v4
 
-      - name: Restore Godot build cache
-        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-restore
-        with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
-
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
@@ -1081,7 +1079,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1089,7 +1087,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1097,7 +1095,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1105,7 +1103,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1113,7 +1111,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1121,7 +1119,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1129,7 +1127,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1137,16 +1135,17 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
+          binary: platform/android/java/lib/libs
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       - name: Generate Godot templates
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.mono) }}
@@ -1167,6 +1166,10 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
+          if find bin -path bin/obj -prune -o \( -name '*.so' -o -name '*symbols*.zip' \) -print | grep .; then
+            echo "::error::These files can hold private symbols and must not be published."
+            exit 1
+          fi
           tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
@@ -1326,13 +1329,6 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: amyu/setup-android@v4
 
-      - name: Restore Godot build cache
-        if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-restore
-        with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
-
       - name: Setup Python and SCons
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-deps
@@ -1369,7 +1365,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1377,7 +1373,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1385,7 +1381,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1393,7 +1389,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=arm32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1401,7 +1397,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1409,7 +1405,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_64 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
@@ -1417,7 +1413,7 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_release
 
@@ -1425,16 +1421,17 @@ jobs:
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         uses: ./.github/actions/godot-build
         with:
-          sconsflags: ${{ env.SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
+          sconsflags: ${{ env.SCONSFLAGS }} ${{ env.DEBUG_SCONSFLAGS }} arch=x86_32 ${{ matrix.mono && 'module_mono_enabled=yes' || '' }}
           platform: android
           target: template_debug
 
-      - name: Save Godot build cache
+      - name: Validate native release identities and seal private symbols
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
-        uses: ./.github/actions/godot-cache-save
+        uses: ./.github/actions/official-symbols
         with:
-          cache-name: ${{ matrix.cache-name }}
-        continue-on-error: true
+          binary: platform/android/java/lib/libs
+          recipient: ${{ vars.SYMBOL_RECIPIENT_CERT }}
+          name: native-symbols-${{ matrix.cache-name }}
 
       - name: Generate Godot templates
         if: ${{ steps.reuse.outputs.should_compile != 'false' && (!matrix.mono) }}
@@ -1455,6 +1452,10 @@ jobs:
       - name: Create tar.gz Archive
         if: ${{ steps.reuse.outputs.should_compile != 'false' }}
         run: |
+          if find bin -path bin/obj -prune -o \( -name '*.so' -o -name '*symbols*.zip' \) -print | grep .; then
+            echo "::error::These files can hold private symbols and must not be published."
+            exit 1
+          fi
           tar -czvf ${{ matrix.cache-name }}-${{ inputs.external_status }}.tar.gz --exclude=./obj -C ./bin .
 
       - uses: BetaHuhn/do-spaces-action@47f34d70b97cced8e8dbb50e2ecfaaf4381593a7 # v2
