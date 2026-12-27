@@ -103,6 +103,7 @@ Secrets are stored at the organization level and passed to every workflow with `
 | Apple signing and notarization | `BUILD_CERTIFICATE_BASE64`, `P12_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_ID`, `APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`; for the App Store build also `DEPLOY_CERTIFICATE_BASE64`, `INSTALL_CERTIFICATE_BASE64`, `DEPLOY_PROVISION_PROFILE_MAC_BASE64` |
 | Android signing | `GODOT_ANDROID_SIGN_KEYSTORE_BAS64`, `GODOT_ANDROID_SIGN_PASSWORD`, `GODOT_ANDROID_KEYSTORE_ALIAS` |
 | Releases and stores | `PRIVATE_GITHUB_PAT`; Docker Hub (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `DOCKER_ORG_USERNAME`, `DOCKER_ORG_TOKEN`); itch.io (`BUTLER_CREDENTIALS`); blazium.games (`BLAZIUM_ACCESS_TOKEN`, `BLAZIUM_SECRET_KEY`) |
+| Browser player | `PLAYER_ENGINE_TOKEN`: a fine-grained token for `games_player` and `games_cli` only, with **Contents** and **Pull requests** (read and write). After a `release` with templates, it opens one pull request in each that adds the version to the browser player. Without it, that step is skipped. |
 
 Everything runs on GitHub-hosted runners: Ubuntu for most jobs and deploys, `windows-latest` for Windows, `macos-15` for macOS and iOS, and `macos-26` for visionOS.
 

@@ -35,3 +35,4 @@ jobs:
           python3 .github/scripts/test_check_android_templates.py -v
           python3 .github/scripts/test_visionos_template.py -v
           python3 .github/scripts/test_check_executable_stack.py -v
+          python3 .github/scripts/test_request_player_engine.py -v
