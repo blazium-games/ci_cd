@@ -133,6 +133,37 @@ class ReleaseCheck(unittest.TestCase):
             symbols.process_package(tpz, bundles, key, root / "archive")
             self.assertEqual(len(list((root / "archive").glob("*.sym"))), 2)
 
+            # Every program that the editor job of a release publishes, by folder and file name.
+            editors, program = root / "editors", packed["x86_64"]
+            android = ("", ".meta", ".pico")
+            windows = ("64bit", "32bit", "arm64", "mono.64bit", "mono.32bit", "mono.arm64")
+            linux = ("x86_64", "x86_32", "mono.x86_64", "mono.x86_32")
+
+            def editor(folder, name):
+                (editors / folder).mkdir(parents=True, exist_ok=True)
+                return editors / folder / ("BlaziumEditor_v0.9.155_" + name)
+
+            for kind in android:
+                for suffix in (".apk", ".aab"):
+                    shutil.move(pack("editor" + suffix, both), editor("android" + kind, "android" + kind + suffix))
+            for kind in windows:
+                for suffix in (".exe", ".console.exe"):
+                    shutil.copy(program, editor("windows-" + kind, "windows." + kind + suffix))
+                shutil.copy(program, editors / ("windows-" + kind) / "D3D12Core.dll")
+            for kind in linux:
+                shutil.copy(program, editor("linux-" + kind, "linux." + kind))
+            checked = {file.name for file in symbols.packaged_binaries(editors, root)}
+            self.assertEqual(checked, {"BlaziumEditor_v0.9.155_windows." + kind + ".exe" for kind in windows}
+                             | {"BlaziumEditor_v0.9.155_linux." + kind for kind in linux})
+            symbols.process_package(editors, bundles, key, root / "editor")
+            with self.assertRaisesRegex(symbols.ReleaseError, "no sealed symbols"):
+                symbols.process_package(editors, root / "nothing", key, root / "unsealed")
+            # Only these exact names are left out. Any other Android package needs its symbols.
+            for name in ("BlaziumEditor_v0.9.155_android.other.apk", "BlaziumEditor_android.apk", "Blazium_v0.9.155_android.apk",
+                         "android_editor-android-debug.apk", "blaziumeditor_v0.9.155_android.apk"):
+                with self.assertRaisesRegex(symbols.ReleaseError, "no sealed symbols"):
+                    symbols.process_package(pack(name, both), root / "nothing", key, root / "strict")
+
             unstripped = pack("android_debug.apk", {"lib/x86_64/" + symbols.ANDROID_LIBRARY: libraries[1]})
             with self.assertRaisesRegex(symbols.ReleaseError, "debug information"):
                 symbols.process_package(unstripped, bundles, key, root / "unstripped")
