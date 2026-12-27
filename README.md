@@ -91,6 +91,20 @@ Open **Actions → [Trigger Build](https://github.com/blazium-games/ci_cd/action
 
 Every job writes what it did to its run summary: which builds it reused, what it uploaded, and the checksums it wrote.
 
+## When a release is missing on blazium.games
+
+The store upload carries the engine's sealed symbols, so crash reports stay unreadable without it. It waits for the editor and template deploys, and is skipped when one of them fails.
+
+- **Recovery run.** Run Trigger Build again with `run_id` set to the first run, `branch` set to the commit it built and `deploy` set to what failed. If the first run had to skip the store, the recovery makes up for it with the first run's symbols, even when `deploy` does not name `blazium_games`. It never uploads the Hub.
+- **Check.** The job **Is the release on blazium.games?** turns a `release` red when the store upload was wanted and did not happen, and warns when nobody asked for it. Its summary has the exact command.
+- **By hand.** Once the GitHub release has all its files, start the upload alone. `RUN` is the number of the run that compiled the engine. Its symbols are kept for 14 days.
+
+```bash
+gh workflow run blazium_games_deploy.yml -R blazium-games/ci_cd --ref blazium-dev -f deploy_channel=release -f engine_version=VERSION -f symbol_run_id=RUN -f include_editors=true -f include_templates=true -f include_hub=false
+```
+
+Starting it twice is safe. A build that is already in the store with its file is skipped, and one that stopped halfway is finished. To replace a faulty build, delete it in the store first.
+
 ## What it needs
 
 Secrets are stored at the organization level and passed to every workflow with `secrets: inherit`.

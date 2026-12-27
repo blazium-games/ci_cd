@@ -431,13 +431,43 @@ jobs:
       release_url: ${{ needs.changelog-deploy.outputs.release_url }}
 
 
+  # A recovery run often names only the deploy that failed. The store upload that the
+  # first run skipped because of it is then still missing.
+  store-plan:
+    name: Did the first run miss the store?
+    if: >-
+      github.event.client_payload.run_id &&
+      !contains(github.event.client_payload.deploy, 'blazium_games') &&
+      (contains(github.event.client_payload.deploy, 'editors') || contains(github.event.client_payload.deploy, 'templates'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      catch_up: ${{ steps.plan.outputs.catch_up }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Read the deploys of the first run
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.client_payload.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python3 .github/scripts/store_upload.py plan "$RUNNER_TEMP/jobs.json" | tee -a "$GITHUB_OUTPUT"
+
   blazium-games-deploy:
     name: 📊 Deploy to blazium.games
-    needs: [changelog-deploy, editor-deploy, template-deploy]
+    needs: [changelog-deploy, editor-deploy, template-deploy, store-plan]
     if: >-
       always() &&
       !cancelled() &&
-      contains(github.event.client_payload.deploy, 'blazium_games') &&
+      (contains(github.event.client_payload.deploy, 'blazium_games') || needs.store-plan.outputs.catch_up == 'true') &&
       needs.changelog-deploy.result == 'success' &&
       needs.editor-deploy.result != 'failure' &&
       needs.editor-deploy.result != 'cancelled' &&
@@ -453,5 +483,43 @@ jobs:
       godot_line: ${{ inputs.godot_line }}
       include_editors: ${{ needs.editor-deploy.result != 'skipped' || ((github.event.client_payload.run_id || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates'))) && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'editors'))) }}
       include_templates: ${{ needs.template-deploy.result != 'skipped' || ((github.event.client_payload.run_id || (!contains(github.event.client_payload.deploy, 'editors') && !contains(github.event.client_payload.deploy, 'templates'))) && (github.event.client_payload.build_type == '' || contains(github.event.client_payload.build_type, 'templates'))) }}
-      include_hub: true
+      # A recovery is about the engine. The Hub has its own release.
+      include_hub: ${{ !github.event.client_payload.run_id && github.run_attempt == 1 }}
 
+  store-check:
+    name: Is the release on blazium.games?
+    needs: [editor-deploy, template-deploy, store-plan, blazium-games-deploy]
+    if: >-
+      always() &&
+      inputs.external_status == 'release' &&
+      needs.blazium-games-deploy.result != 'success' &&
+      (
+        contains(github.event.client_payload.deploy, 'editors') ||
+        contains(github.event.client_payload.deploy, 'templates') ||
+        contains(github.event.client_payload.deploy, 'blazium_games')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Say what is missing and how to start it
+        env:
+          VERSION: ${{ inputs.new_version }}
+          BUILD_SHA: ${{ inputs.build_sha }}
+          RUN_ID: ${{ inputs.runner_id }}
+          SYMBOL_RUN_ID: ${{ github.event.client_payload.symbol_run_id || inputs.runner_id }}
+          REUSED: ${{ github.event.client_payload.run_id && 'true' || 'false' }}
+          DEPLOY: ${{ join(github.event.client_payload.deploy, ',') }}
+          BUILD: ${{ join(github.event.client_payload.build, ',') }}
+          BUILD_TYPE: ${{ join(github.event.client_payload.build_type, ',') }}
+          PRODUCTION: ${{ github.event.client_payload.production }}
+          EDITORS: ${{ needs.editor-deploy.result }}
+          TEMPLATES: ${{ needs.template-deploy.result }}
+          PLAN: ${{ needs.store-plan.result }}
+          CATCH_UP: ${{ needs.store-plan.outputs.catch_up }}
+        run: python3 .github/scripts/store_upload.py report

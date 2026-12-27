@@ -16,6 +16,7 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 CHAUFFEUR = """#!/usr/bin/env bash
 echo "$*" >> "$LOG"
 case "$1" in
+  builds) if [ -n "${LISTED+x}" ]; then echo "$LISTED"; else echo '{"builds":[]}'; fi ;;
   setfiles) touch addfiles.yml ;;
   build) echo '{"builds":[{"build_id":"build-1"}]}' ;;
   addfiles) echo '{"builds":[{"file_uid":"f","checksum":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}' ;;
@@ -94,6 +95,29 @@ class Upload(unittest.TestCase):
         self.assertIn(f"--external-id {COMMIT}\n", log)
         self.assertIn(f"--external-id {COMMIT}.mono\n", log)
         self.assertEqual(log.count("--external-id"), 2, "the headset package reuses the main editor")
+
+    def test_the_same_build_is_never_uploaded_twice(self):
+        self.asset("BlaziumEditor_v1.0_linux.x86_64.zip", APP_ID)
+        self.asset("BlaziumEditor_v1.0_linux.mono.x86_64.zip", APP_ID)
+        main = {"build_id": "old", "app": "", "files": [{"filename": "a.zip"}]}
+        code, out, log = self.upload(LISTED=json.dumps({"builds": [main]}))
+        self.assertEqual(code, 0, out)
+        self.assertIn("Already on blazium.games, not uploaded again: main linux/x86_64 (stable) v1.0", out)
+        self.assertIn("builds list --version 1.0 --os linux --arch x86_64 --channel stable --page-size 100 --json", log)
+        self.assertEqual(log.count("addfiles --asset"), 1, "only the .NET editor is new")
+        self.assertIn(f"--external-id {COMMIT}.mono\n", log)
+        self.assertNotIn(f"--external-id {COMMIT}\n", log)
+        # An earlier upload that stopped before its files is finished.
+        code, out, log = self.upload(LISTED=json.dumps({"builds": [main | {"files": []}]}))
+        self.assertEqual(code, 0, out)
+        self.assertEqual(log.count("addfiles --asset"), 2)
+
+    def test_an_unreadable_list_stops_the_upload(self):
+        self.asset("BlaziumEditor_v1.0_linux.x86_64.zip", APP_ID)
+        for listed in ("", "{}", '{"error":"x"}', "<html>"):
+            code, out, log = self.upload(LISTED=listed)
+            self.assertNotEqual(code, 0, listed)
+            self.assertNotIn("build --asset", log)
 
     def test_refuses_an_unlisted_package_with_the_editor_inside(self):
         templates = self.dir / "assets" / "Blazium_v1.0_export_templates.tpz"
