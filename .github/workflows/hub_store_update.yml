@@ -1,0 +1,54 @@
+name: Put new Hub releases on the engine store page
+
+# The Hub release uploads to its own project. This copies a new stable Hub to the
+# Blazium Engine page too, without waiting for the next engine release.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.hub.outputs.version }}
+    steps:
+      - name: Compare the newest Hub release with the store page
+        id: hub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release=$(gh api repos/blazium-games/blazium-hub/releases/latest --jq '"\(.tag_name) \(.published_at)"')
+          read -r version published <<<"${release#v}"
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "::error::Unexpected Hub tag"; exit 1; }
+          # A day of tries is enough. After that a person has to look at it.
+          age=$(( $(date +%s) - $(date -d "$published" +%s) ))
+          page=$(curl -fsS --retry 3 --max-time 60 https://engine.blazium.games/blazium-engine | sed 's/<[^>]*>/ /g' | tr -s '[:space:]' ' ')
+          if ! grep -q "Hub Installer" <<<"$page"; then
+            echo "::error::The store page lists no Hub installer"
+            exit 1
+          fi
+          live=$({ grep -oE "Hub Installer for (Windows|Linux) \((32|64)-bit\) Version ${version//./\\.} " <<<"$page" || true; } | sort -u | wc -l)
+          echo "Hub $version: $live of 4 installers on the store page"
+          if (( live < 4 && age < 86400 )); then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+  upload:
+    needs: check
+    if: needs.check.outputs.version != ''
+    uses: ./.github/workflows/blazium_games_deploy.yml
+    with:
+      new_version: ""
+      external_status: release
+      include_editors: false
+      include_templates: false
+      include_hub: true
+      hub_version: ${{ needs.check.outputs.version }}
+    secrets: inherit
